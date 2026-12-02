@@ -15,8 +15,8 @@ static const uint8_t RX = 44;
 #define SERIAL_TX 43
 #define SERIAL_RX 44
 
-// ── I2C  (SDA=8, SCL=18)  -> OLED SSD1106G + PN532 + Si5351 ─────────────────
-#define GROVE_SDA 8
+// ── I2C  (SDA=17, SCL=18)  -> OLED SH1106 + PN532 + Si5351 ──────────────────
+#define GROVE_SDA 17
 #define GROVE_SCL 18
 
 // Si5351 clock generator (I2C addr 0x60, same bus)
@@ -75,9 +75,9 @@ static const uint8_t SS   = SPI_SS_PIN;
 // RC522 rides the shared SPI bus (MOSI/SCK/MISO above) and only needs its own
 // chip-select. GPIO10 is already the CC1101 CS, so give the RC522 a dedicated one:
 #define RFID2_SS_PIN   21
-// 125 kHz EM4100 reader is a 9600-baud UART module. SERIAL_RX/TX here are the
-// USB-UART debug lines, so point rfid125 at free GPIOs instead:
-#define RFID125_RX_PIN 17   // reader DATA/TX  -> ESP RX
+// 125 kHz EM4100 reader is a 9600-baud UART module. GPIO48/42 are the remaining
+// free pins after assigning GPIO17/18 to I2C:
+#define RFID125_RX_PIN 48   // reader DATA/TX  -> ESP RX
 #define RFID125_TX_PIN 42   // ESP TX -> reader (most read-only readers ignore it)
 
 // ── NRF24L01 #1 ──────────────────────────────────────────────────────────────
@@ -116,18 +116,13 @@ static const uint8_t SS   = SPI_SS_PIN;
 // ── Buzzer ───────────────────────────────────────────────────────────────────
 #define BUZZ_PIN 47
 
-// ── Buttons (active-LOW, wired to GND, internal pull-up) ────────────────────
-#define HAS_5_BUTTONS
-#define BTN_ALIAS "\"OK\""
-#define SEL_BTN  40   // OK / SEL
-#define UP_BTN   15   // UP
-#define DW_BTN   16   // DOWN
-#define L_BTN    38   // LEFT  (PrevPress)
-#define R_BTN    39   // RIGHT (NextPress)
-#define ESC_BTN  41   // BACK / ESC
+// ── Single button (active-LOW, wired to GND, internal pull-up) ───────────────
+#define HAS_1_BUTTON
+#define BTN_ALIAS "\"GPIO38\""
+#define SEL_BTN  38
 #define BTN_ACT  LOW
 
-// ── OLED SSD1106G / SH1106 (1.3", 128×64, I2C) ───────────────────────────────
+// ── OLED SH1106 (1.3", 128×64, I2C) ─────────────────────────────────────────
 #define HAS_SCREEN  1
 #define ROTATION    2
 #define MINBRIGHT   0
@@ -160,7 +155,6 @@ static const uint8_t SS   = SPI_SS_PIN;
 // GPIO 45-46 : Strapping
 //
 // Note: the ESP32-S3 has GPIO 0-21 and 26-48 only — GPIO 22-25 do NOT exist.
-// Free GPIOs on this board: 17, 21, 42, 48. The optional RFID add-ons above
-// claim 17/21/42, leaving GPIO 48 spare.
+// GPIO 38 is dedicated to the physical button. Optional add-ons reserve GPIOs 21, 42, and 48.
 
 #endif /* Pins_Arduino_h */

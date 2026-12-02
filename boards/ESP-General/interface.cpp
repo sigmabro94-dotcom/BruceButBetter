@@ -1,9 +1,8 @@
-#include "core/display.h" // drawStatusBar(), requestCompactMenuRedraw()
+#include "core/display.h"
 #include "core/powerSave.h"
 #include "core/utils.h"
-#include "ok_button.h"
+#include "single_button.h"
 #include <Wire.h>
-#include <driver/rtc_io.h>
 #include <interface.h>
 
 /***************************************************************************************
@@ -36,15 +35,8 @@ void _setup_gpio() {
     pinMode(SDCARD_CS, OUTPUT);
     digitalWrite(SDCARD_CS, HIGH);
 
-    // EXT0 wake-up leaves UP in RTC mode; return it to the digital GPIO driver.
-    rtc_gpio_deinit(static_cast<gpio_num_t>(UP_BTN));
-    // Buttons: active-LOW, internal pull-up
+    // The single button is active-LOW with the internal pull-up enabled.
     pinMode(SEL_BTN, INPUT_PULLUP);
-    pinMode(UP_BTN,  INPUT_PULLUP);
-    pinMode(DW_BTN,  INPUT_PULLUP);
-    pinMode(L_BTN,   INPUT_PULLUP);
-    pinMode(R_BTN,   INPUT_PULLUP);
-    pinMode(ESC_BTN, INPUT_PULLUP);
 
     // Mark CC1101 as the default RF module
     bruceConfigPins.rfModule = CC1101_SPI_MODULE;
@@ -70,109 +62,42 @@ void _setBrightness(uint8_t brightval) { (void)brightval; }
 
 /***************************************************************************************
 ** Function name: InputHandler()
-** Description:   6 buttons: UP, DOWN, LEFT, RIGHT, OK(SEL), BACK(ESC)
-**                Active-LOW - all buttons wired to GND, internal pull-up enabled
-**                Tap OK to select; hold OK for 800 ms to go back once.
+** Description:   One active-LOW button with internal pull-up.
+**                Short press: next, double press: back, 1000 ms hold: select.
 ***************************************************************************************/
 void InputHandler(void) {
-    static unsigned long tm = 0;
-    static OkButtonGesture ok;
-    static bool okWasDown = false;
-    static bool suppressOk = false;
+    static SingleButtonGesture button;
+    static bool buttonWasDown = false;
+    static bool suppressGesture = false;
     const uint32_t now = millis();
 
-    const auto action = ok.update(digitalRead(SEL_BTN) == BTN_ACT, now);
-    if (ok.pressed() && !okWasDown) suppressOk = wakeUpScreen();
-    okWasDown = ok.pressed();
-    if (action != OkButtonGesture::Action::None && !suppressOk && !wakeUpScreen()) {
+    const auto events = button.update(digitalRead(SEL_BTN) == BTN_ACT, now);
+    if (button.pressed() && !buttonWasDown) suppressGesture = wakeUpScreen();
+    buttonWasDown = button.pressed();
+
+    if (!suppressGesture && (events.next || events.back || events.select)) {
         AnyKeyPress = true;
-        if (action == OkButtonGesture::Action::Back) EscPress = true;
-        else SelPress = true;
+        if (events.next) NextPress = true;
+        if (events.back) EscPress = true;
+        if (events.select) SelPress = true;
     }
-    if (!ok.pressed()) suppressOk = false;
-
-    bool _up  = digitalRead(UP_BTN)  == BTN_ACT;
-    bool _dn  = digitalRead(DW_BTN)  == BTN_ACT;
-    bool _l   = digitalRead(L_BTN)   == BTN_ACT;
-    bool _r   = digitalRead(R_BTN)   == BTN_ACT;
-    bool _esc = digitalRead(ESC_BTN) == BTN_ACT;
-
-    if (!(_up || _dn || _l || _r || _esc)) return;
-    if (now - tm < 150 && !LongPress) return;
-
-    tm = now;
-    if (wakeUpScreen()) return;
-
-    AnyKeyPress = true;
-
-    if (_up)  { UpPress = true;   PrevPagePress = true; }
-    if (_dn)  { DownPress = true; NextPagePress = true; }
-    if (_l)   { PrevPress = true; }
-    if (_r)   { NextPress = true; }
-    if (_esc) { EscPress  = true; }
+    if (suppressGesture && button.idle()) suppressGesture = false;
 }
 
 /***************************************************************************************
 ** Function name: powerOff()
-** Description:   Deep sleep, wake up with the UP button (GPIO15).
-**                On the ESP32-S3 only RTC GPIOs 0-21 can wake the chip, so OK (GPIO40)
-**                cannot be used as the wake-up button.
+** Description:   Enter deep sleep. GPIO38 is not an RTC wake-up pin on the ESP32-S3,
+**                so restart or reset the board to wake it.
 ***************************************************************************************/
 void powerOff() {
-    const gpio_num_t wakePin = static_cast<gpio_num_t>(UP_BTN);
     // The OLED keeps its last frame while the ESP32 sleeps, so blank it first.
     tft.fillScreen(TFT_BLACK);
-    // Going to sleep with UP held would wake the chip again immediately.
-    while (digitalRead(UP_BTN) == BTN_ACT) delay(10);
-    if (esp_sleep_enable_ext0_wakeup(wakePin, 0) != ESP_OK) {
-        Serial.println("powerOff: UP (GPIO15) cannot be set as wake-up pin");
-        requestCompactMenuRedraw();
-        return;
-    }
-    // Keep UP pulled high in deep sleep; the button pulls it low to wake.
-    rtc_gpio_pullup_en(wakePin);
-    rtc_gpio_pulldown_dis(wakePin);
+    Serial.println("powerOff: GPIO38 cannot wake the ESP32-S3 from deep sleep; reset to wake");
     esp_deep_sleep_start();
 }
 
 /***************************************************************************************
 ** Function name: checkReboot()
-** Description:   Holding OK + BACK together for 3 seconds powers the device off
-**                (deep sleep). Press UP to wake it again.
+** Description:   No two-button reboot shortcut is available on this board.
 ***************************************************************************************/
-void checkReboot() {
-    if (digitalRead(SEL_BTN) != BTN_ACT || digitalRead(ESC_BTN) != BTN_ACT) return;
-
-    uint32_t holdStart = millis();
-    int countDown = 0;
-
-    while (digitalRead(SEL_BTN) == BTN_ACT && digitalRead(ESC_BTN) == BTN_ACT) {
-        uint32_t elapsed = millis() - holdStart;
-        if (elapsed > 500) {
-            int step = elapsed / 1000 + 1;
-            if (step != countDown) {
-                countDown = step;
-                tft.setTextSize(1);
-                tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-                tft.drawCentreString("OFF IN " + String(4 - countDown) + "...", tftWidth / 2, 10, 1);
-            }
-        }
-        if (elapsed >= 3000) {
-            tft.fillScreen(bruceConfig.bgColor);
-            while (digitalRead(SEL_BTN) == BTN_ACT || digitalRead(ESC_BTN) == BTN_ACT) delay(10);
-            delay(100);
-            powerOff();
-            return;
-        }
-        delay(20);
-    }
-    // Clear the countdown text if the buttons were released
-    if (countDown > 0) {
-        tft.fillRect(0, 5, tftWidth, 18, bruceConfig.bgColor);
-        drawStatusBar();
-#if defined(UI_COMPACT) && UI_COMPACT
-        // The cleared strip also covers the top of the menu icon; redraw the whole menu.
-        requestCompactMenuRedraw();
-#endif
-    }
-}
+void checkReboot() {}
