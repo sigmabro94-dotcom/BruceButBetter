@@ -963,8 +963,8 @@ String generalKeyboard(
             };
 
             if (check(EscPress)) {
-                current_text = "\x1B";
-                break;
+                direction = !direction;
+                redraw = true;
             }
             if (check(SelPress)) {
                 selection_made = true;

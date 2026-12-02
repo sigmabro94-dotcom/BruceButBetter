@@ -75,9 +75,9 @@ static const uint8_t SS   = SPI_SS_PIN;
 // RC522 rides the shared SPI bus (MOSI/SCK/MISO above) and only needs its own
 // chip-select. GPIO10 is already the CC1101 CS, so give the RC522 a dedicated one:
 #define RFID2_SS_PIN   21
-// 125 kHz EM4100 reader is a 9600-baud UART module. GPIO48/42 are the remaining
-// free pins after assigning GPIO17/18 to I2C:
-#define RFID125_RX_PIN 48   // reader DATA/TX  -> ESP RX
+// 125 kHz EM4100 reader is a 9600-baud UART module. SERIAL_RX/TX here are the
+// USB-UART debug lines, so point rfid125 at free GPIOs instead:
+#define RFID125_RX_PIN 17   // reader DATA/TX  -> ESP RX
 #define RFID125_TX_PIN 42   // ESP TX -> reader (most read-only readers ignore it)
 
 // ── NRF24L01 #1 ──────────────────────────────────────────────────────────────
@@ -120,6 +120,7 @@ static const uint8_t SS   = SPI_SS_PIN;
 #define HAS_1_BUTTON
 #define BTN_ALIAS "\"GPIO38\""
 #define SEL_BTN  38
+#define UP_BTN   15
 #define BTN_ACT  LOW
 
 // ── OLED SH1106 (1.3", 128×64, I2C) ─────────────────────────────────────────
