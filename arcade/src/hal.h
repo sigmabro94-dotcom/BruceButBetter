@@ -54,15 +54,18 @@ static void cfgLoad() {
   cfg.sound = false; // no buzzer is connected on this hardware build
   cfg.led = 0; cfg.buzzActive = false;
   cfg.brightness = p.getUChar("bright", 7);
-  cfg.repeat = p.getUChar("repeat", 1);\n  cfg.difficulty = p.getUChar("diff", 1);
+  cfg.repeat = p.getUChar("repeat", 1);
+  cfg.difficulty = p.getUChar("diff", 1);
   p.end();
   if (cfg.brightness > 9) cfg.brightness = 7;
-  if (cfg.repeat > 2) cfg.repeat = 1;\n  if (cfg.difficulty > 2) cfg.difficulty = 1;
+  if (cfg.repeat > 2) cfg.repeat = 1;
+  if (cfg.difficulty > 2) cfg.difficulty = 1;
 }
 static void cfgSave() {
   Preferences p; p.begin("cfg", false);
   p.putUChar("bright", cfg.brightness);
-  p.putUChar("repeat", cfg.repeat);\n  p.putUChar("diff", cfg.difficulty);
+  p.putUChar("repeat", cfg.repeat);
+  p.putUChar("diff", cfg.difficulty);
   p.end();
 }
 
