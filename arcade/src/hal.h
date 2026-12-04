@@ -115,25 +115,9 @@ static_assert(sizeof(SFX_TAB) / sizeof(SFX_TAB[0]) == SFX_COUNT, "sfx table size
 static const Note* seq = nullptr; static uint32_t seqNext = 0; static uint8_t seqPri = 0;
 static Note dynNote[2];
 
-static void toneWrite(uint16_t f) {
-  if (cfg.buzzActive) { digitalWrite(PIN_BUZZER, f ? HIGH : LOW); return; }
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-  ledcWriteTone(PIN_BUZZER, f);
-#else
-  ledcWriteTone(0, f);
-#endif
-}
-static void audioInit() {
-  if (cfg.buzzActive) { pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW); }
-  else {
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-    ledcAttach(PIN_BUZZER, 2700, 8);
-#else
-    ledcSetup(0, 2700, 8); ledcAttachPin(PIN_BUZZER, 0);
-#endif
-  }
-  toneWrite(0);
-}
+static void toneWrite(uint16_t f) { (void)f; }
+static void audioInit() { }
+
 static void audioStop() { seq = nullptr; seqPri = 0; toneWrite(0); }
 static void sfxPlay(const Note* s, uint8_t pri) {
   if (!cfg.sound || !s) return;
@@ -153,12 +137,8 @@ static void audioUpdate() {
 static uint8_t ledBase[3] = {0, 0, 0};
 static int16_t ledCur[3] = {-1, -1, -1};
 static uint32_t ledFlashEnd = 0;
-static void ledApply(uint8_t r, uint8_t g, uint8_t b) {
-  if (ledCur[0] == r && ledCur[1] == g && ledCur[2] == b) return;
-  ledCur[0] = r; ledCur[1] = g; ledCur[2] = b;
-  uint16_t k = LED_LEVELS[cfg.led];
-  neopixelWrite(PIN_LED, (uint8_t)((uint16_t)r * k / 255), (uint8_t)((uint16_t)g * k / 255), (uint8_t)((uint16_t)b * k / 255));
-}
+static void ledApply(uint8_t r, uint8_t g, uint8_t b) { (void)r; (void)g; (void)b; }
+
 static void ledReset() { ledCur[0] = ledCur[1] = ledCur[2] = -1; ledApply(ledBase[0], ledBase[1], ledBase[2]); }
 static void ledSetBase(uint8_t r, uint8_t g, uint8_t b) { ledBase[0] = r; ledBase[1] = g; ledBase[2] = b; if (!ledFlashEnd) ledApply(r, g, b); }
 static void ledFlash(uint8_t r, uint8_t g, uint8_t b, uint16_t ms) { ledApply(r, g, b); ledFlashEnd = millis() + ms; }
