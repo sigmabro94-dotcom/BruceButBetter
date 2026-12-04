@@ -16,7 +16,7 @@
 #include "game_temple.h"
 #include "game_memory.h"
 #include "game_mole.h"
-#include "game_golf.h"
+#include "game_golf.h"\n#include "game_airhockey.h"\n#include "game_asteroids.h"\n#include "game_frogger.h"\n#include "game_dodge.h"\n#include "game_lightcycle.h"
 #include "sys_misc.h"
 
 struct Game {
@@ -43,6 +43,11 @@ static const Game GAMES[] = {
   {"Memory Match", 180,120,255, mmInit,mmUpdate,mmDraw,mmIcon, "Arrows: move", "OK: flip cards",0},
   {"Whack-a-Mole", 255,100,120, wmInit,wmUpdate,wmDraw,wmIcon, "Arrows: target", "OK: whack it",0},
   {"Mini Golf",     80,220,120, gfInit,gfUpdate,gfDraw,gfIcon, "Arrows: aim", "OK: shoot",0},
+  {"Air Hockey", 0,220,255, ahInit,ahUpdate,ahDraw,ahIcon, "UP/DOWN: move", "Beat the computer",0},
+  {"Asteroids", 180,180,255, asInit,asUpdate,asDraw,asIcon, "Arrows: steer", "OK: shoot",0},
+  {"Frogger", 80,255,80, fgInit,fgUpdate,fgDraw,fgIcon, "Arrows: move", "Cross the traffic",0},
+  {"Dodge", 255,100,80, dgInit,dgUpdate,dgDraw,dgIcon, "LEFT/RIGHT: move", "Avoid falling blocks",0},
+  {"Light Cycle", 80,220,255, lcInit,lcUpdate,lcDraw,lcIcon, "Arrows: steer", "Avoid all trails",0},
   {"Settings",     150,150,150, stInit,stUpdate,stDraw,stIcon, "", "",1},
   {"HW Test",      160,  0,255, tsInit,tsUpdate,tsDraw,tsIcon, "", "",1},
 };
@@ -52,6 +57,6 @@ static const char* const GAME_DESC[] = {
   "Fly the tight cave", "Eat, grow, dodge rocks", "Smash every brick", "Beat the AI paddle",
   "Tap through the pipes", "Watch, then repeat", "Bat the chase down", "Gravity paddle bounce",
   "Run, jump, slide, coins", "Find all matching pairs", "Hit the mole in 30 sec",
-  "Put the ball in the cup", "OLED, controls, audio", "Test every input"
+  "Put the ball in the cup", "Beat the computer", "Shoot the asteroids", "Cross the traffic", "Dodge falling blocks", "Avoid the trails", "OLED, controls, audio", "Test every input"
 };
 static_assert(sizeof(GAME_DESC)/sizeof(GAME_DESC[0]) == sizeof(GAMES)/sizeof(GAMES[0]), "GAME_DESC must match GAMES[]");
