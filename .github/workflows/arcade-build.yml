@@ -1,0 +1,26 @@
+name: ESP32 Arcade Build
+on:
+  push:
+    branches: [arcade-s3-sh1106-six-button]
+    paths:
+      - "arcade/**"
+      - ".github/workflows/arcade-build.yml"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build firmware
+        working-directory: arcade
+        run: pio run -e esp32-s3-devkitc-1
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32-arcade-firmware
+          path: arcade/.pio/build/esp32-s3-devkitc-1/firmware.bin
