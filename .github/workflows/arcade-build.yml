@@ -14,13 +14,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install PlatformIO
-        run: pip install platformio
+      - name: Install PlatformIO and esptool
+        run: |
+          pip install platformio esptool==5.1.0
       - name: Build firmware
         working-directory: arcade
         run: pio run -e esp32-s3-devkitc-1
-      - name: Upload firmware
+      - name: Create full flash image
+        working-directory: arcade
+        run: |
+          BUILD_DIR=".pio/build/esp32-s3-devkitc-1"
+          test -s "$BUILD_DIR/bootloader.bin"
+          test -s "$BUILD_DIR/partitions.bin"
+          test -s "$BUILD_DIR/firmware.bin"
+          python -m esptool --chip esp32s3 merge-bin \
+            --flash-mode dio --flash-freq 80m --flash-size 16MB \
+            -o "$BUILD_DIR/full-flash.bin" \
+            0x0 "$BUILD_DIR/bootloader.bin" \
+            0x8000 "$BUILD_DIR/partitions.bin" \
+            0x10000 "$BUILD_DIR/firmware.bin"
+      - name: Upload firmware files
         uses: actions/upload-artifact@v4
         with:
           name: esp32-arcade-firmware
-          path: arcade/.pio/build/esp32-s3-devkitc-1/firmware.bin
+          path: |
+            arcade/.pio/build/esp32-s3-devkitc-1/firmware.bin
+            arcade/.pio/build/esp32-s3-devkitc-1/full-flash.bin
