@@ -31,6 +31,7 @@ extern char maze[8][17]; extern int playerY,dots;
 extern int carX,roadOffset,trafficX[4],trafficY[4];
 extern int snakeX[90],snakeY[90],snakeLen,snakeDir,foodX,foodY;
 extern int paddleX,ballX,ballY,ballVX,ballVY; extern uint8_t bricks[4][10];
+extern int ex,ey,ex2,edir,exs[5],eys[5];
 void startGame(Screen s){screen=s;score=0;lives=3;level=1;over=false;paused=false;tick=millis();
  if(s==TETRIS){for(int y=0;y<18;y++)for(int x=0;x<10;x++)grid[y][x]=0;newPiece();}
  if(s==INVADERS){playerX=62;shotY=-1;for(int y=0;y<3;y++)for(int x=0;x<8;x++)aliens[y][x]=1;alienDir=1;alienX=10;}
