@@ -29,6 +29,8 @@ static inline bool hitBox(float ax, float ay, float aw, float ah, float bx, floa
 static U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
 static bool gotoMenu = false;   // a game sets this to go back to the launcher
 
+static void applyDisplaySettings();
+
 static void displayInit() {
   Wire.begin(PIN_SDA, PIN_SCL);
   u8g2.begin();
