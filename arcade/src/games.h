@@ -16,7 +16,12 @@
 #include "game_temple.h"
 #include "game_memory.h"
 #include "game_mole.h"
-#include "game_golf.h"\n#include "game_airhockey.h"\n#include "game_asteroids.h"\n#include "game_frogger.h"\n#include "game_dodge.h"\n#include "game_lightcycle.h"
+#include "game_golf.h"
+#include "game_airhockey.h"
+#include "game_asteroids.h"
+#include "game_frogger.h"
+#include "game_dodge.h"
+#include "game_lightcycle.h"
 #include "sys_misc.h"
 
 struct Game {
