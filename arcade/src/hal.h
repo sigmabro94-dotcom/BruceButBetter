@@ -33,22 +33,34 @@ static void displayInit() {
   Wire.begin(PIN_SDA, PIN_SCL);
   u8g2.begin();
   u8g2.setBusClock(I2C_HZ);
+  applyDisplaySettings();
   u8g2.setFont(FONT_M);
 }
 static void textC(const char* s, int y) { u8g2.drawStr((128 - u8g2.getStrWidth(s)) / 2, y, s); }
 
 // ================================================================ settings (saved in flash)
-struct Cfg { bool sound; uint8_t led; bool buzzActive; };
-static Cfg cfg = {true, 2, false};
+struct Cfg { bool sound; uint8_t led; bool buzzActive; uint8_t brightness; uint8_t repeat; };
+static Cfg cfg = {false, 0, false, 200, 1};
 static const uint8_t LED_LEVELS[4] = {0, 12, 40, 110};
+static const uint8_t BRIGHTNESS_LEVELS[10] = {26, 51, 77, 102, 128, 153, 179, 204, 230, 255};
+static const char* const REPEAT_NAMES[3] = {"SLOW", "NORMAL", "FAST"};
+static void applyDisplaySettings() {
+  u8g2.setContrast(BRIGHTNESS_LEVELS[cfg.brightness > 9 ? 7 : cfg.brightness]);
+}
 static void cfgLoad() {
   Preferences p; p.begin("cfg", false);
-  cfg.sound = p.getUChar("snd", 1); cfg.led = p.getUChar("led", 2); cfg.buzzActive = p.getUChar("bz", 0);
-  p.end(); if (cfg.led > 3) cfg.led = 2;
+  cfg.sound = false; // no buzzer is connected on this hardware build
+  cfg.led = 0; cfg.buzzActive = false;
+  cfg.brightness = p.getUChar("bright", 7);
+  cfg.repeat = p.getUChar("repeat", 1);
+  p.end();
+  if (cfg.brightness > 9) cfg.brightness = 7;
+  if (cfg.repeat > 2) cfg.repeat = 1;
 }
 static void cfgSave() {
   Preferences p; p.begin("cfg", false);
-  p.putUChar("snd", cfg.sound); p.putUChar("led", cfg.led); p.putUChar("bz", cfg.buzzActive);
+  p.putUChar("bright", cfg.brightness);
+  p.putUChar("repeat", cfg.repeat);
   p.end();
 }
 
@@ -75,7 +87,7 @@ static void inputUpdate() {
   in.ax = in.dx * 100; in.ay = in.dy * 100;
   auto repeat = [](int8_t d,int8_t &prev,uint32_t &next,int8_t &out) {
     out=0; uint32_t now=millis(); if(!d){prev=0;return;}
-    if(d!=prev){prev=d;out=d;next=now+220;} else if((int32_t)(now-next)>=0){out=d;next=now+90;}
+    if(d!=prev){prev=d;out=d;next=now+(cfg.repeat==0?360:(cfg.repeat==2?120:220));} else if((int32_t)(now-next)>=0){out=d;next=now+(cfg.repeat==0?150:(cfg.repeat==2?45:90));}
   };
   repeat(in.dx,rpx,nx,in.rx); repeat(in.dy,rpy,ny,in.ry);
   in.a = digitalRead(PIN_OK)==LOW; in.aP=in.a&&!pa; pa=in.a;
