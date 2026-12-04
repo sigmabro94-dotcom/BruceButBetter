@@ -41,7 +41,8 @@ void textCenter(const char* s, int y) {
 void saveBest(int idx) {
   if (score > bestScore[idx]) {
     bestScore[idx] = score;
-    prefs.putUShort(String("b")+idx, bestScore[idx]);
+    char key[4]; snprintf(key, sizeof(key), "b%d", idx);
+    prefs.putUShort(key, bestScore[idx]);
   }
 }
 void showMenu() {
@@ -134,7 +135,7 @@ void setup(){
   Wire.begin(OLED_SDA,OLED_SCL);
   oled.begin();oled.setBusClock(400000);randomSeed(esp_random());
   prefs.begin("arcade",false);
-  for(int i=0;i<4;i++)bestScore[i]=prefs.getUShort(String("b")+i,0);
+  for(int i=0;i<4;i++){ char key[4]; snprintf(key, sizeof(key), "b%d", i); bestScore[i]=prefs.getUShort(key,0); }
   oled.setFont(u8g2_font_6x12_tf);textCenter("ESP32 ARCADE",30);oled.sendBuffer();delay(700);
 }
 void loop(){
