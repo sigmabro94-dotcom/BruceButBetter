@@ -43,7 +43,7 @@ static void stDraw() {
   u8g2.drawStr(2, 7, "SETTINGS"); u8g2.drawStr(96, 7, "BACK"); u8g2.setDrawColor(1);
   const char* const lab[5] = {"OLED brightness", "Button repeat", "Game audio", "Difficulty", "Reset scores"};
   for (uint8_t i = 0; i < 5; i++) {
-    int y = 21 + i * 11; bool on = (i == stSel);
+    int y = 19 + i * 9; bool on = (i == stSel);
     if (on) u8g2.drawBox(0, y - 8, 128, 10);
     u8g2.setDrawColor(on ? 0 : 1); u8g2.drawStr(3, y, lab[i]);
     v[0] = 0;
