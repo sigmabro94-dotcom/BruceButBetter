@@ -1,7 +1,7 @@
 name: ESP32 Arcade Build
 on:
   push:
-    branches: [chatgpt-403-permission-test]
+    branches: [chatgpt-403-permission-test, arcade-s3-sh1106-six-button]
     paths:
       - "arcade/**"
       - ".github/workflows/arcade-build.yml"
