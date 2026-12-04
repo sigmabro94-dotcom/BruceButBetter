@@ -38,7 +38,8 @@ void startGame(Screen s){screen=s;score=0;lives=3;level=1;over=false;paused=fals
  if(s==MAZE){playerX=1;playerY=1;dots=0;for(int y=0;y<8;y++)for(int x=0;x<16;x++)if(maze[y][x]=='.')dots++;}
  if(s==RACER){carX=60;roadOffset=0;for(int i=0;i<4;i++){trafficX[i]=random(18,105);trafficY[i]=i*19-20;}}
  if(s==SNAKE){snakeLen=4;for(int i=0;i<snakeLen;i++){snakeX[i]=6-i;snakeY[i]=4;}snakeDir=1;foodX=random(1,15);foodY=random(1,7);}
- if(s==BREAKOUT){paddleX=52;ballX=64;ballY=48;ballVX=2;ballVY=-2;for(int y=0;y<4;y++)for(int x=0;x<10;x++)bricks[y][x]=1;}\n if(s>=TRAFFIC){ex=64;ey=45;ex2=64;edir=1;for(int i=0;i<5;i++){exs[i]=random(5,123);eys[i]=random(-60,0);}}
+ if(s==BREAKOUT){paddleX=52;ballX=64;ballY=48;ballVX=2;ballVY=-2;for(int y=0;y<4;y++)for(int x=0;x<10;x++)bricks[y][x]=1;}
+ if(s>=TRAFFIC){ex=64;ey=45;ex2=64;edir=1;for(int i=0;i<5;i++){exs[i]=random(5,123);eys[i]=random(-60,0);}}
 }
 void drawHeader(const char*t){oled.clearBuffer();oled.setFont(u8g2_font_5x7_tf);oled.drawStr(2,7,t);oled.drawHLine(0,10,128);}
 void drawIcon(int n,int x,int y){
