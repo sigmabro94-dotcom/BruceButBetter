@@ -39,7 +39,7 @@ void menuDraw(){
   oled.sendBuffer();
 }
 int sx[90],sy[90],sn=4,dir=1,fx=9,fy=4;
-int bx=20,by=30,bv=0,pipe=128,gap=30;
+int bx=20,by=30,bv=0,pipeX=128,gap=30;
 int dx=60,ox=128,oy=50;
 int py=26, ai=26, ballX=64,ballY=32,ballVX=2,ballVY=1;
 int paddle=52, bricks[4][10], lives=3;
@@ -47,7 +47,7 @@ uint32_t reactionAt=0; bool reactionGo=false, reactionDone=false;
 void resetGame(Game g){
   game=g;score=0;over=false;tick=millis();
   if(g==SNAKE){sn=4;dir=1;for(int i=0;i<sn;i++){sx[i]=6-i;sy[i]=4;}fx=random(1,15);fy=random(1,7);}
-  if(g==FLAPPY){bx=20;by=30;bv=0;pipe=128;gap=random(18,45);}
+  if(g==FLAPPY){bx=20;by=30;bv=0;pipeX=128;gap=random(18,45);}
   if(g==DODGE){dx=60;ox=128;oy=random(12,55);}
   if(g==PONG){py=26;ai=26;ballX=64;ballY=32;ballVX=2;ballVY=1;}
   if(g==BREAKOUT){paddle=52;ballX=64;ballY=50;ballVX=2;ballVY=-2;lives=3;for(int y=0;y<4;y++)for(int x=0;x<10;x++)bricks[y][x]=1;}
@@ -67,9 +67,9 @@ void snake(){
   oled.setFont(u8g2_font_5x7_tf);char b[16];snprintf(b,sizeof(b),"SCORE %d",score);oled.drawStr(1,7,b);if(over)drawOver();oled.sendBuffer();
 }
 void flappy(){
-  if(!over&&millis()-tick>35){tick=millis();bv+=1;by+=bv/3;pipe-=2;if(pipe< -8){pipe=128;gap=random(18,45);}
-    if(pipe==20)score++;if(by<2||by>62||(pipe<25&&pipe>8&&(by<gap-12||by>gap+12)))endGame(1);}
-  oled.clearBuffer();oled.drawDisc(20,by,3);oled.drawBox(pipe,0,8,max(0,gap-12));oled.drawBox(pipe,gap+12,8,64-gap-12);
+  if(!over&&millis()-tick>35){tick=millis();bv+=1;by+=bv/3;pipeX-=2;if(pipeX< -8){pipeX=128;gap=random(18,45);}
+    if(pipeX==20)score++;if(by<2||by>62||(pipeX<25&&pipeX>8&&(by<gap-12||by>gap+12)))endGame(1);}
+  oled.clearBuffer();oled.drawDisc(20,by,3);oled.drawBox(pipeX,0,8,max(0,gap-12));oled.drawBox(pipeX,gap+12,8,64-gap-12);
   oled.setFont(u8g2_font_5x7_tf);char b[16];snprintf(b,sizeof(b),"SCORE %d",score);oled.drawStr(1,7,b);if(over)drawOver();oled.sendBuffer();
 }
 void dodge(){
