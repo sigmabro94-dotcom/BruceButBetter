@@ -37,7 +37,7 @@ void startGame(Screen s){screen=s;score=0;lives=3;level=1;over=false;paused=fals
  if(s==MAZE){playerX=1;playerY=1;dots=0;for(int y=0;y<8;y++)for(int x=0;x<16;x++)if(maze[y][x]=='.')dots++;}
  if(s==RACER){carX=60;roadOffset=0;for(int i=0;i<4;i++){trafficX[i]=random(18,105);trafficY[i]=i*19-20;}}
  if(s==SNAKE){snakeLen=4;for(int i=0;i<snakeLen;i++){snakeX[i]=6-i;snakeY[i]=4;}snakeDir=1;foodX=random(1,15);foodY=random(1,7);}
- if(s==BREAKOUT){paddleX=52;ballX=64;ballY=48;ballVX=2;ballVY=-2;for(int y=0;y<4;y++)for(int x=0;x<10;x++)bricks[y][x]=1;}
+ if(s==BREAKOUT){paddleX=52;ballX=64;ballY=48;ballVX=2;ballVY=-2;for(int y=0;y<4;y++)for(int x=0;x<10;x++)bricks[y][x]=1;}\n if(s>=TRAFFIC){ex=64;ey=45;ex2=64;edir=1;for(int i=0;i<5;i++){exs[i]=random(5,123);eys[i]=random(-60,0);}}
 }
 void drawHeader(const char*t){oled.clearBuffer();oled.setFont(u8g2_font_5x7_tf);oled.drawStr(2,7,t);oled.drawHLine(0,10,128);}
 void drawIcon(int n,int x,int y){
@@ -139,6 +139,30 @@ void breakout(){
  oled.clearBuffer();drawStatus("BREAKOUT");for(int y=0;y<4;y++)for(int x=0;x<10;x++)if(bricks[y][x])oled.drawBox(x*13+1,12+y*6,10,4);oled.drawRBox(paddleX,58,24,4,2);oled.drawDisc(ballX,ballY,2);if(over)drawEnd();if(paused)drawPause();oled.sendBuffer();
 }
 
+// Extra compact arcade modes. These share a small real-time game engine.
+int ex=64,ey=45,ex2=64,edir=1,exs[5],eys[5];
+void extraGame(){
+ int id=(int)screen-(int)TETRIS;
+ if(!paused&&!over){
+  if(key.left)ex=max(4,ex-2);if(key.right)ex=min(124,ex+2);
+  if(key.up)ey=max(13,ey-2);if(key.down)ey=min(58,ey+2);
+  if(millis()-tick>85){tick=millis();
+   if(id==6||id==7||id==8||id==9||id==10||id==16){
+    for(int i=0;i<5;i++){eys[i]+=2+(id==7?1:0);if(eys[i]>64){eys[i]=-8;exs[i]=random(5,123);score+=5;}
+     if(abs(ex-exs[i])<8&&abs(ey-eys[i])<8)finish(selected);}
+   }else if(id==11||id==12){ey-=edir*2;if(ey<15){ey=55;score+=10;}if(ey>55)edir=-1;if(ey<25)edir=1;for(int i=0;i<5;i++){eys[i]+=2;if(eys[i]>64){eys[i]=-10;exs[i]=random(5,123);}}}
+   else if(id==13||id==17){ex2+=edir*3;if(ex2<8||ex2>120)edir=-edir;score++;if(just(&Keys::ok))edir=-edir;}
+   else if(id==14||id==15){if(just(&Keys::ok)){score+=10;if(score>=60)finish(selected);}}
+  }
+ }
+ oled.clearBuffer();drawStatus(names[id]);
+ if(id==6||id==7||id==8){oled.drawFrame(18,13,92,50);oled.drawBox(ex-5,54,10,7);for(int i=0;i<5;i++)oled.drawFrame(exs[i]-4,eys[i],8,8);}
+ else if(id==9||id==10||id==16){oled.drawFrame(2,12,124,51);oled.drawBox(ex-4,ey-4,8,8);for(int i=0;i<5;i++)oled.drawFrame(exs[i]-3,eys[i]-3,7,7);}
+ else if(id==11||id==12){oled.drawFrame(2,12,124,51);oled.drawDisc(ex,ey,3);for(int i=0;i<5;i++)oled.drawBox(exs[i],eys[i],5,5);}
+ else if(id==13||id==17){oled.drawHLine(4,32,120);oled.drawDisc(ex2,32,4);oled.drawFrame(ex-5,ey-8,10,16);oled.setFont(u8g2_font_5x7_tf);oled.drawStr(4,62,"OK: HIT / CHANGE");}
+ else {for(int y=0;y<3;y++)for(int x=0;x<3;x++)oled.drawFrame(34+x*20,17+y*13,18,11);oled.setFont(u8g2_font_5x7_tf);center(id==14?"VS COMPUTER":"MATCH PAIRS",61);}
+ if(over)drawEnd();if(paused)drawPause();oled.sendBuffer();
+}
 void setup(){
  pinMode(PIN_UP,INPUT_PULLUP);pinMode(PIN_DOWN,INPUT_PULLUP);pinMode(PIN_LEFT,INPUT_PULLUP);pinMode(PIN_RIGHT,INPUT_PULLUP);pinMode(PIN_OK,INPUT_PULLUP);pinMode(PIN_BACK,INPUT_PULLUP);
  Wire.begin(OLED_SDA,OLED_SCL);Wire.setClock(400000);oled.begin();randomSeed(esp_random());prefs.begin("arcade",false);for(int i=0;i<18;i++){char k[5];snprintf(k,sizeof(k),"b%d",i);best[i]=prefs.getUShort(k,0);}bootScreen();
@@ -151,7 +175,7 @@ void loop(){
   else if(over&&just(&Keys::ok)){screen=MENU;over=false;paused=false;}
   else if(!over&&just(&Keys::ok)&&screen!=TETRIS&&screen!=INVADERS&&screen!=MAZE)paused=!paused;
   else if(!over&&just(&Keys::back))paused=!paused;
-  switch(screen){case TETRIS:tetris();break;case INVADERS:invaders();break;case MAZE:mazeGame();break;case RACER:racer();break;case SNAKE:snake();break;case BREAKOUT:breakout();break;default:break;}
+  switch(screen){case TETRIS:tetris();break;case INVADERS:invaders();break;case MAZE:mazeGame();break;case RACER:racer();break;case SNAKE:snake();break;case BREAKOUT:breakout();break;default:extraGame();break;}
  }
  delay(8);
 }
