@@ -14,15 +14,15 @@ Keys key{},oldKey{};
 bool just(bool Keys::*m){return key.*m && !(oldKey.*m);}
 void readKeys(){oldKey=key;key={digitalRead(PIN_UP)==LOW,digitalRead(PIN_DOWN)==LOW,digitalRead(PIN_LEFT)==LOW,digitalRead(PIN_RIGHT)==LOW,digitalRead(PIN_OK)==LOW,digitalRead(PIN_BACK)==LOW};}
 void center(const char*s,int y){oled.drawStr((128- oled.getStrWidth(s))/2,y,s);}
-enum Screen { MENU, TETRIS, INVADERS, MAZE, RACER, SNAKE, BREAKOUT };
+enum Screen { MENU, TETRIS, INVADERS, MAZE, RACER, SNAKE, BREAKOUT, TRAFFIC, FORMULA, DRAG, TANK, ALIEN, DOODLE, FLAPPY, PONGAI, TICTACTOE, MEMORY, DUNGEON, AIRHOCKEY };
 Screen screen=MENU;
-const char* names[]={"TETRIS","SPACE INVADERS","MAZE RUNNER","NIGHT RACER","SNAKE DX","BREAKOUT"};
+const char* names[]={"TETRIS","SPACE INVADERS","MAZE RUNNER","NIGHT RACER","SNAKE DX","BREAKOUT","TRAFFIC RACER","FORMULA RACE","DRAG RACING","TANK BATTLE","ALIEN SHOOTER","DOODLE JUMP","FLAPPY BIRD","PONG VS AI","TIC TAC TOE","MEMORY MATCH","DUNGEON ESCAPE","AIR HOCKEY"};
 const char* hints[]={"Rotate / move","Move / fire","Find the dots","Dodge traffic","Eat & grow","Move paddle"};
-uint16_t best[6]={};
+uint16_t best[18]={};
 int selected=0,score=0,lives=3,level=1;
 bool over=false,paused=false;
 uint32_t tick=0;
-void saveBest(int i){if(score>best[i]){best[i]=score;char k[5];snprintf(k,sizeof(k),"b%d",i);prefs.putUShort(k,best[i]);}}
+void saveBest(int i){if(i>=0&&i<18&&score>best[i]){best[i]=score;char k[5];snprintf(k,sizeof(k),"b%d",i);prefs.putUShort(k,best[i]);}}
 void finish(int i){if(!over){over=true;saveBest(i);}}
 // Game-state declarations used by the common launcher.
 extern uint8_t grid[18][10]; void newPiece();
@@ -40,19 +40,26 @@ void startGame(Screen s){screen=s;score=0;lives=3;level=1;over=false;paused=fals
  if(s==BREAKOUT){paddleX=52;ballX=64;ballY=48;ballVX=2;ballVY=-2;for(int y=0;y<4;y++)for(int x=0;x<10;x++)bricks[y][x]=1;}
 }
 void drawHeader(const char*t){oled.clearBuffer();oled.setFont(u8g2_font_5x7_tf);oled.drawStr(2,7,t);oled.drawHLine(0,10,128);}
-void menuDraw(){
- oled.clearBuffer();oled.setFont(u8g2_font_6x12_tf);
- // Animated pixel-art startup badge remains compact on the menu.
- oled.drawFrame(2,2,124,60);oled.drawBox(5,5,4,4);oled.drawBox(119,5,4,4);
- oled.setFont(u8g2_font_7x14B_tf);center("PIXEL ARCADE",17);
- oled.drawHLine(8,21,112);
- int first=(selected/3)*3;
- oled.setFont(u8g2_font_6x10_tf);
- for(int j=0;j<3;j++){int i=first+j;if(i>=6)break;int y=32+j*10;
-  if(i==selected){oled.drawRBox(8,y-8,112,10,2);oled.setDrawColor(0);}
-  oled.drawStr(13,y,names[i]);char b[12];snprintf(b,sizeof(b),"%u",best[i]);oled.drawStr(105,y,b);oled.setDrawColor(1);
+void drawIcon(int n,int x,int y){
+ oled.drawFrame(x,y,20,16);
+ switch(n%6){
+ case 0: oled.drawBox(x+5,y+4,3,3);oled.drawBox(x+9,y+4,3,3);oled.drawBox(x+7,y+8,3,3);break;
+ case 1: oled.drawTriangle(x+10,y+3,x+4,y+12,x+16,y+12);break;
+ case 2: oled.drawFrame(x+4,y+3,12,10);oled.drawLine(x+4,y+3,x+16,y+13);break;
+ case 3: oled.drawRFrame(x+4,y+5,12,8,2);oled.drawDisc(x+7,y+13,2);oled.drawDisc(x+14,y+13,2);break;
+ case 4: oled.drawDisc(x+10,y+8,5);oled.drawDisc(x+10,y+8,2);break;
+ default: oled.drawFrame(x+4,y+4,12,8);oled.drawVLine(x+10,y+2,3);break;
  }
- oled.setFont(u8g2_font_5x7_tf);oled.drawStr(8,59,"UP/DN  OK:PLAY  BACK");
+}
+void menuDraw(){
+ oled.clearBuffer();oled.setFont(u8g2_font_7x14B_tf);center("PIXEL ARCADE",12);
+ int page=selected/6,first=page*6;
+ for(int j=0;j<6;j++){int i=first+j;int col=j%3,row=j/3,x=4+col*42,y=16+row*20;
+  if(i==selected)oled.drawRFrame(x,y,38,19,2);
+  drawIcon(i,x+9,y+1);
+ }
+ oled.drawHLine(0,57,128);oled.setFont(u8g2_font_5x7_tf);
+ oled.drawStr(2,63,names[selected]);char p[8];snprintf(p,sizeof(p),"%d/3",page+1);oled.drawStr(105,63,p);
  oled.sendBuffer();
 }
 void drawStatus(const char*t){oled.setFont(u8g2_font_5x7_tf);oled.drawStr(2,7,t);char b[18];snprintf(b,sizeof(b),"SCORE %d",score);oled.drawStr(82,7,b);}
@@ -134,11 +141,11 @@ void breakout(){
 
 void setup(){
  pinMode(PIN_UP,INPUT_PULLUP);pinMode(PIN_DOWN,INPUT_PULLUP);pinMode(PIN_LEFT,INPUT_PULLUP);pinMode(PIN_RIGHT,INPUT_PULLUP);pinMode(PIN_OK,INPUT_PULLUP);pinMode(PIN_BACK,INPUT_PULLUP);
- Wire.begin(OLED_SDA,OLED_SCL);Wire.setClock(400000);oled.begin();randomSeed(esp_random());prefs.begin("arcade",false);for(int i=0;i<6;i++){char k[5];snprintf(k,sizeof(k),"b%d",i);best[i]=prefs.getUShort(k,0);}bootScreen();
+ Wire.begin(OLED_SDA,OLED_SCL);Wire.setClock(400000);oled.begin();randomSeed(esp_random());prefs.begin("arcade",false);for(int i=0;i<18;i++){char k[5];snprintf(k,sizeof(k),"b%d",i);best[i]=prefs.getUShort(k,0);}bootScreen();
 }
 void loop(){
  readKeys();
- if(screen==MENU){if(just(&Keys::up))selected=(selected+5)%6;if(just(&Keys::down))selected=(selected+1)%6;if(just(&Keys::ok))startGame((Screen)(TETRIS+selected));menuDraw();}
+ if(screen==MENU){if(just(&Keys::up))selected=(selected+15)%18;if(just(&Keys::down))selected=(selected+3)%18;if(just(&Keys::left))selected=(selected+17)%18;if(just(&Keys::right))selected=(selected+1)%18;if(just(&Keys::ok))startGame((Screen)(TETRIS+selected));menuDraw();}
  else{
   if(just(&Keys::back)){screen=MENU;paused=false;over=false;}
   else if(over&&just(&Keys::ok)){screen=MENU;over=false;paused=false;}
