@@ -1,25 +1,36 @@
-# ESP32 Arcade (standalone)
+# Bruce Arcade (standalone games firmware)
 
-This is a separate PlatformIO project; it does not replace or modify Bruce firmware.
+This is an independent games-only PlatformIO project. It does not include Bruce networking, RF, RFID, IR, or other utility features and does not replace the Bruce firmware.
 
-## Target hardware
+## Hardware
 - ESP32-S3 N16R8 (16 MB flash, 8 MB OPI PSRAM)
-- 128x64 SH1106 I2C OLED, address 0x3C
-- SDA GPIO17, SCL GPIO18 (matches `boards/ESP-General` in BruceButBetter)
-- One active-low button on GPIO38, wired to GND with INPUT_PULLUP (matches the repository's current `HAS_1_BUTTON` definition)
+- 1.3-inch SH1106 128x64 I2C OLED, address 0x3C
+- OLED SDA GPIO17, SCL GPIO18 (BruceButBetter ESP-General configuration)
+- Six active-LOW buttons, each wired between its GPIO and GND:
+  - UP GPIO15
+  - DOWN GPIO16
+  - LEFT GPIO38
+  - RIGHT GPIO39
+  - OK GPIO40
+  - BACK GPIO41
+- All buttons use INPUT_PULLUP; no SD card is required.
+
+## Games
+Snake, Flappy Bird, Dodge, Pong, Breakout, and Reaction Test. Best scores are stored in ESP32 NVS.
 
 ## Controls
-- Menu: tap to move to next game; hold to launch.
-- In games: tap for the game action; hold to return to menu.
-- Game over: tap returns to menu.
-- Best scores are stored in ESP32 NVS; no MicroSD is used.
-
-## Games in this initial build
-Snake, Flappy, Dodge, and Reaction Test.
+- Menu: UP/DOWN select, OK start.
+- Snake: UP/DOWN/LEFT/RIGHT steer.
+- Flappy Bird: OK flap.
+- Dodge: LEFT/RIGHT move.
+- Pong: UP/DOWN move the player paddle.
+- Breakout: LEFT/RIGHT move the paddle.
+- Reaction Test: OK when prompted.
+- BACK returns to the game menu.
 
 ## Build
-From this directory with PlatformIO:
+From this directory:
 ```sh
 pio run -e esp32-s3-devkitc-1
 ```
-The firmware is built independently from the Bruce source tree.
+The generated firmware is independent of Bruce source code.
