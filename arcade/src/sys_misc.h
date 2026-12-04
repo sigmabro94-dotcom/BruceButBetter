@@ -26,7 +26,10 @@ static void stUpdate() {
   } else if (stSel == 2 && in.aP) {
     // Audio stays disabled until I2S amplifier pins are configured for the actual wiring.
     toast("AUDIO NOT WIRED YET");
-  } else if (stSel == 3) {\n    if (in.px < 0) { cfg.difficulty = (cfg.difficulty + 2) % 3; cfgSave(); sfx(SFX_MOVE); }\n    if (in.px > 0 || in.aP) { cfg.difficulty = (cfg.difficulty + 1) % 3; cfgSave(); sfx(SFX_MOVE); }\n  } else if (stSel == 4) {
+  } else if (stSel == 3) {
+    if (in.px < 0) { cfg.difficulty = (cfg.difficulty + 2) % 3; cfgSave(); sfx(SFX_MOVE); }
+    if (in.px > 0 || in.aP) { cfg.difficulty = (cfg.difficulty + 1) % 3; cfgSave(); sfx(SFX_MOVE); }
+  } else if (stSel == 4) {
     if (in.a) { if (stHold < 30) ++stHold; }
     else if (stHold) {
       if (stHold >= 30) { for (uint8_t i = 0; i < 21; i++) hiSet(i, 0); toast("SCORES CLEARED"); }
@@ -47,10 +50,11 @@ static void stDraw() {
     if (i == 0) { snprintf(v, sizeof v, "%u%%", (cfg.brightness + 1) * 10); }
     else if (i == 1) { strcpy(v, REPEAT_NAMES[cfg.repeat]); }
     else if (i == 2) { strcpy(v, "I2S PENDING"); }
-    else if (i == 3) { strcpy(v, cfg.difficulty == 0 ? "EASY" : (cfg.difficulty == 1 ? "NORMAL" : "HARD")); }\n    else { strcpy(v, stHold ? "HOLD..." : "HOLD OK"); }
+    else if (i == 3) { strcpy(v, cfg.difficulty == 0 ? "EASY" : (cfg.difficulty == 1 ? "NORMAL" : "HARD")); }
+    else { strcpy(v, stHold ? "HOLD..." : "HOLD OK"); }
     u8g2.drawStr(125 - u8g2.getStrWidth(v), y, v);
     u8g2.setDrawColor(1);
-    if (i == 3 && stHold) { int w = stHold * 4; if (w > 120) w = 120; u8g2.drawBox(4, y + 2, w, 1); }
+    if (i == 4 && stHold) { int w = stHold * 4; if (w > 120) w = 120; u8g2.drawBox(4, y + 2, w, 1); }
   }
   u8g2.setFont(FONT_S); u8g2.drawStr(2, 63, "LEFT/RIGHT: change  OK: select");
 }
