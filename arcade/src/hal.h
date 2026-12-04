@@ -66,7 +66,7 @@ static void inputInit() {
 }
 static void inputUpdate() {
   static bool pu=false,pd=false,pl=false,pr=false,pa=false,pb=false;
-  static int8_t rpx=0,rpy=0; static uint32_t nx=0,ny=0;
+  static int8_t rpx=0,rpy=0; static uint32_t nx=0,ny=0,backAt=0; static bool pauseFired=false;
   in.dx = (digitalRead(PIN_RIGHT)==LOW) - (digitalRead(PIN_LEFT)==LOW);
   in.dy = (digitalRead(PIN_DOWN)==LOW) - (digitalRead(PIN_UP)==LOW);
   in.px = (in.dx && in.dx != (int8_t)(pr-pl)) ? in.dx : 0;
@@ -80,7 +80,10 @@ static void inputUpdate() {
   repeat(in.dx,rpx,nx,in.rx); repeat(in.dy,rpy,ny,in.ry);
   in.a = digitalRead(PIN_OK)==LOW; in.aP=in.a&&!pa; pa=in.a;
   in.b = digitalRead(PIN_BACK)==LOW; in.bP=in.b&&!pb; pb=in.b;
-  in.sw=false; in.swP=false; in.touch=false; in.touchP=false;
+  in.sw=in.b; in.swP=false;
+  if(in.b){ if(!backAt) backAt=millis(); if(!pauseFired && millis()-backAt>=700){in.swP=true;pauseFired=true;} }
+  else {backAt=0;pauseFired=false;}
+  in.touch=false; in.touchP=false;
 }
 
 // ================================================================ sound engine
