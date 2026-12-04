@@ -5,7 +5,7 @@
 
 // Standalone games firmware for the Bruce-style ESP32-S3 N16R8 build.
 // SH1106 OLED: SDA=17, SCL=18. Six active-LOW buttons to GND.
-static constexpr int OLED_SDA=17, OLED_SCL=18;
+static constexpr int OLED_SDA=8, OLED_SCL=18;
 static constexpr int PIN_UP=15, PIN_DOWN=16, PIN_LEFT=38;
 static constexpr int PIN_RIGHT=39, PIN_OK=40, PIN_BACK=41;
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0,U8X8_PIN_NONE);
