@@ -5,7 +5,7 @@ This is an independent games-only PlatformIO project. It does not include Bruce 
 ## Hardware
 - ESP32-S3 N16R8 (16 MB flash, 8 MB OPI PSRAM)
 - 1.3-inch SH1106 128x64 I2C OLED, address 0x3C
-- OLED SDA GPIO17, SCL GPIO18 (BruceButBetter ESP-General configuration)
+- OLED SDA GPIO8, SCL GPIO18 (BruceButBetter ESP-General configuration)
 - Six active-LOW buttons, each wired between its GPIO and GND:
   - UP GPIO15
   - DOWN GPIO16
