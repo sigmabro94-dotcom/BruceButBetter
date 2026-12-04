@@ -24,6 +24,13 @@ bool over=false,paused=false;
 uint32_t tick=0;
 void saveBest(int i){if(score>best[i]){best[i]=score;char k[5];snprintf(k,sizeof(k),"b%d",i);prefs.putUShort(k,best[i]);}}
 void finish(int i){if(!over){over=true;saveBest(i);}}
+// Game-state declarations used by the common launcher.
+extern uint8_t grid[18][10]; void newPiece();
+extern uint8_t aliens[3][8]; extern int playerX,shotY,shotX,alienX,alienDir;
+extern char maze[8][17]; extern int playerY,dots;
+extern int carX,roadOffset,trafficX[4],trafficY[4];
+extern int snakeX[90],snakeY[90],snakeLen,snakeDir,foodX,foodY;
+extern int paddleX,ballX,ballY,ballVX,ballVY; extern uint8_t bricks[4][10];
 void startGame(Screen s){screen=s;score=0;lives=3;level=1;over=false;paused=false;tick=millis();
  if(s==TETRIS){for(int y=0;y<18;y++)for(int x=0;x<10;x++)grid[y][x]=0;newPiece();}
  if(s==INVADERS){playerX=62;shotY=-1;for(int y=0;y<3;y++)for(int x=0;x<8;x++)aliens[y][x]=1;alienDir=1;alienX=10;}
@@ -86,11 +93,11 @@ void invaders(){
 }
 
 // MAZE RUNNER
-const char maze[8][17]={"################"," #....#....#...#"," #.##.#.##.#.#.#"," #....#....#...#"," ###.####.###.##"," #...#....#....#"," #.#...##...#..#","################"};
+char maze[8][17]={"################"," #....#....#...#"," #.##.#.##.#.#.#"," #....#....#...#"," ###.####.###.##"," #...#....#....#"," #.#...##...#..#","################"};
 int playerY=1,dots=0;
 bool wall(int x,int y){if(x<0||x>=16||y<0||y>=8)return true;return maze[y][x]=='#';}
 void mazeGame(){
- if(!paused&&!over&&millis()-tick>130){tick=millis();int nx=playerX,ny=playerY;if(key.left)nx--;else if(key.right)nx++;else if(key.up)ny--;else if(key.down)ny++;if(!wall(nx,ny)){playerX=nx;playerY=ny;if(maze[ny][nx]=='.'){score+=10;const_cast<char&>(maze[ny][nx])=' ';}if(score>=dots*10)finish(2);}}
+ if(!paused&&!over&&millis()-tick>130){tick=millis();int nx=playerX,ny=playerY;if(key.left)nx--;else if(key.right)nx++;else if(key.up)ny--;else if(key.down)ny++;if(!wall(nx,ny)){playerX=nx;playerY=ny;if(maze[ny][nx]=='.'){score+=10;maze[ny][nx]=' ';}if(score>=dots*10)finish(2);}}
  oled.clearBuffer();drawStatus("MAZE");for(int y=0;y<8;y++)for(int x=0;x<16;x++){int xx=x*8,yy=12+y*6;if(maze[y][x]=='#')oled.drawBox(xx,yy,7,5);else if(maze[y][x]=='.')oled.drawPixel(xx+3,yy+2);}
  oled.drawDisc(playerX*8+3,playerY*6+2,2);if(over)drawEnd();if(paused)drawPause();oled.sendBuffer();
 }
