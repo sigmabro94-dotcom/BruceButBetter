@@ -15,12 +15,12 @@ static uint8_t  sel = 0, cur = 0, pauseSel = 0;
 static uint32_t menuLock = 0;       // ignore input briefly after entering the menu (no accidental launch)
 static int16_t  menuTarget = 0;      // unbounded card index so wrap-around animates smoothly
 static float    menuPos = 0;         // animated position (card units)
-static uint16_t hiCache[16];
+static uint16_t hiCache[NGAMES];
 
 static void enterMenu() {
   mode = MODE_MENU; audioStop(); bannerUntil = 0; toastUntil = 0; gotoMenu = false; ledFlashEnd = 0; overAt = 0;
   sel = cur; menuTarget = sel; menuPos = sel; menuLock = millis() + 200;
-  for (uint8_t i = 0; i < NGAMES && i < 16; i++) hiCache[i] = GAMES[i].kind ? 0 : hiGet(i);
+  for (uint8_t i = 0; i < NGAMES; i++) hiCache[i] = GAMES[i].kind ? 0 : hiGet(i);
   ledSetBase(GAMES[sel].r, GAMES[sel].g, GAMES[sel].b);
 }
 static void startGame(uint8_t i) {
