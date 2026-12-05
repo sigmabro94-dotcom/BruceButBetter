@@ -116,6 +116,6 @@ static void waGameDraw() {
 }
 static void waGameIcon(int x,int y) {
   u8g2.drawDisc(x+16,y+16,3);
-  u8g2.drawArc(x+16,y+16,8,8,200,340);
-  u8g2.drawArc(x+16,y+16,13,13,205,335);
+  u8g2.drawCircle(x+16,y+16,8);
+  u8g2.drawCircle(x+16,y+16,13);
 }
