@@ -23,6 +23,7 @@
 #include "game_dodge.h"
 #include "game_lightcycle.h"
 #include "sys_misc.h"
+#include "wifi_audio.h"
 
 struct Game {
   const char* name;
@@ -55,6 +56,7 @@ static const Game GAMES[] = {
   {"Light Cycle", 80,220,255, lcInit,lcUpdate,lcDraw,lcIcon, "Arrows: steer", "Avoid all trails",0},
   {"Settings",     150,150,150, stInit,stUpdate,stDraw,stIcon, "", "",1},
   {"HW Test",      160,  0,255, tsInit,tsUpdate,tsDraw,tsIcon, "", "",1},
+  {"Wi-Fi Audio",  0,200,255, waGameInit,waGameUpdate,waGameDraw,waGameIcon, "Phone audio over Wi-Fi", "Join AP; open 192.168.4.1",1},
 };
 static const uint8_t NGAMES = sizeof(GAMES) / sizeof(GAMES[0]);
 static const char* const GAME_DESC[] = {
@@ -62,6 +64,6 @@ static const char* const GAME_DESC[] = {
   "Fly the tight cave", "Eat, grow, dodge rocks", "Smash every brick", "Beat the AI paddle",
   "Tap through the pipes", "Watch, then repeat", "Bat the chase down", "Gravity paddle bounce",
   "Run, jump, slide, coins", "Find all matching pairs", "Hit the mole in 30 sec",
-  "Put the ball in the cup", "Beat the computer", "Shoot the asteroids", "Cross the traffic", "Dodge falling blocks", "Avoid the trails", "OLED, controls, audio", "Test every input"
+  "Put the ball in the cup", "Beat the computer", "Shoot the asteroids", "Cross the traffic", "Dodge falling blocks", "Avoid the trails", "OLED, controls, audio", "Test every input", "Stream phone audio"
 };
 static_assert(sizeof(GAME_DESC)/sizeof(GAME_DESC[0]) == sizeof(GAMES)/sizeof(GAMES[0]), "GAME_DESC must match GAMES[]");
