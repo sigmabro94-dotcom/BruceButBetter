@@ -149,6 +149,7 @@ static void bootShutter(uint32_t ms, bool open, bool menu) {   // black bars clo
 }
 void setup() {
   cfgLoad(); randomSeed(esp_random());
+  waInit();
   displayInit(); inputInit(); audioInit();
   ledApply(0, 0, 0); sfx(SFX_BOOT);
   static uint8_t pX[14], pY[14], pS[14];                       // sparkle particles
