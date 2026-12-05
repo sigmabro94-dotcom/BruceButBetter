@@ -24,10 +24,10 @@ static void stUpdate() {
     if (in.px > 0 || in.aP) stChange(1);
   } else if (stSel == 2 && in.aP) { stChange(1);
   } else if (stSel == 3) { if(in.px<0)stChange(-1); if(in.px>0)stChange(1);
-  } else if (stSel == 5) {
+  } else if (stSel == 4) {
     if (in.px < 0) { cfg.difficulty = (cfg.difficulty + 2) % 3; cfgSave(); sfx(SFX_MOVE); }
     if (in.px > 0 || in.aP) { cfg.difficulty = (cfg.difficulty + 1) % 3; cfgSave(); sfx(SFX_MOVE); }
-  } else if (stSel == 4) {
+  } else if (stSel == 5) {
     if (in.a) { if (stHold < 30) ++stHold; }
     else if (stHold) {
       if (stHold >= 30) { for (uint8_t i = 0; i < 21; i++) hiSet(i, 0); toast("SCORES CLEARED"); }
