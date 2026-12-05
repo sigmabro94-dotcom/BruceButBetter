@@ -3,6 +3,8 @@
 #include <Wire.h>
 #include <U8g2lib.h>
 #include <Preferences.h>
+#include <driver/i2s.h>
+#include <math.h>
 #include "config.h"
 
 #ifndef ESP_ARDUINO_VERSION_MAJOR
@@ -41,8 +43,8 @@ static void displayInit() {
 static void textC(const char* s, int y) { u8g2.drawStr((128 - u8g2.getStrWidth(s)) / 2, y, s); }
 
 // ================================================================ settings (saved in flash)
-struct Cfg { bool sound; uint8_t led; bool buzzActive; uint8_t brightness; uint8_t repeat; uint8_t difficulty; };
-static Cfg cfg = {false, 0, false, 200, 1, 1};
+struct Cfg { bool sound; uint8_t led; bool buzzActive; uint8_t brightness; uint8_t repeat; uint8_t difficulty; uint8_t volume; };
+static Cfg cfg = {true, 0, false, 200, 1, 1, 70};
 static const uint8_t LED_LEVELS[4] = {0, 12, 40, 110};
 static const uint8_t BRIGHTNESS_LEVELS[10] = {26, 51, 77, 102, 128, 153, 179, 204, 230, 255};
 static const char* const REPEAT_NAMES[3] = {"SLOW", "NORMAL", "FAST"};
@@ -51,21 +53,24 @@ static void applyDisplaySettings() {
 }
 static void cfgLoad() {
   Preferences p; p.begin("cfg", false);
-  cfg.sound = false; // no buzzer is connected on this hardware build
+  cfg.sound = p.getBool("sound", true);
   cfg.led = 0; cfg.buzzActive = false;
   cfg.brightness = p.getUChar("bright", 7);
   cfg.repeat = p.getUChar("repeat", 1);
   cfg.difficulty = p.getUChar("diff", 1);
+  cfg.volume = p.getUChar("volume", 70);
   p.end();
   if (cfg.brightness > 9) cfg.brightness = 7;
   if (cfg.repeat > 2) cfg.repeat = 1;
   if (cfg.difficulty > 2) cfg.difficulty = 1;
+  if (cfg.volume > 100) cfg.volume = 70;
 }
 static void cfgSave() {
   Preferences p; p.begin("cfg", false);
   p.putUChar("bright", cfg.brightness);
   p.putUChar("repeat", cfg.repeat);
   p.putUChar("diff", cfg.difficulty);
+  p.putBool("sound", cfg.sound); p.putUChar("volume", cfg.volume);
   p.end();
 }
 
@@ -132,8 +137,27 @@ static_assert(sizeof(SFX_TAB) / sizeof(SFX_TAB[0]) == SFX_COUNT, "sfx table size
 static const Note* seq = nullptr; static uint32_t seqNext = 0; static uint8_t seqPri = 0;
 static Note dynNote[2];
 
-static void toneWrite(uint16_t f) { (void)f; }
-static void audioInit() { }
+static bool audioReady = false;
+static void audioInit() {
+ if(audioReady)return;
+ i2s_config_t c={}; c.mode=(i2s_mode_t)(I2S_MODE_MASTER|I2S_MODE_TX); c.sample_rate=22050;
+ c.bits_per_sample=I2S_BITS_PER_SAMPLE_16BIT; c.channel_format=I2S_CHANNEL_FMT_RIGHT_LEFT;
+ c.communication_format=I2S_COMM_FORMAT_STAND_I2S; c.intr_alloc_flags=0;
+ c.dma_buf_count=12; c.dma_buf_len=512; c.use_apll=false; c.tx_desc_auto_clear=true; c.fixed_mclk=0;
+ if(i2s_driver_install(I2S_NUM_0,&c,0,nullptr)!=ESP_OK)return;
+ i2s_pin_config_t pins={}; pins.bck_io_num=4; pins.ws_io_num=5; pins.data_out_num=6; pins.data_in_num=I2S_PIN_NO_CHANGE;
+ if(i2s_set_pin(I2S_NUM_0,&pins)!=ESP_OK){i2s_driver_uninstall(I2S_NUM_0);return;}
+ i2s_zero_dma_buffer(I2S_NUM_0); audioReady=true;
+}
+static void toneWrite(uint16_t f) {
+ if(!audioReady)return;
+ static int16_t pcm[440]; const size_t frames=110;
+ if(!f){i2s_zero_dma_buffer(I2S_NUM_0);return;}
+ static float phase=0; const float step=6.2831853f*(float)f/22050.0f;
+ const float amp=5000.0f*cfg.volume/100.0f;
+ for(size_t i=0;i<frames;i++){int16_t v=(int16_t)(sinf(phase)*amp);phase+=step;if(phase>=6.2831853f)phase-=6.2831853f;pcm[i*2]=v;pcm[i*2+1]=v;}
+ size_t written=0; i2s_write(I2S_NUM_0,pcm,frames*4,&written,pdMS_TO_TICKS(20));
+}
 
 static void audioStop() { seq = nullptr; seqPri = 0; toneWrite(0); }
 static void sfxPlay(const Note* s, uint8_t pri) {
