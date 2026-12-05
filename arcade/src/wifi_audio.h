@@ -38,7 +38,7 @@ $('play').onclick=async()=>{
   const C=window.AudioContext||window.webkitAudioContext,ctx=new C({sampleRate:22050});
   const decoded=await ctx.decodeAudioData(await f.arrayBuffer());
   const src=decoded.getChannelData(0),step=decoded.sampleRate/22050;
-  const count=Math.floor(src.length/step),block=2048;
+  const count=Math.floor(src.length/step),block=4096;
   for(let p=0;p<count&&!stopFlag;p+=block){
    const n=Math.min(block,count-p),buf=new ArrayBuffer(n*2),v=new DataView(buf);
    for(let i=0;i<n;i++){let x=Math.max(-1,Math.min(1,src[Math.floor((p+i)*step)]));v.setInt16(i*2,x<0?x*32768:x*32767,true)}
@@ -54,7 +54,7 @@ $('play').onclick=async()=>{
 
 static void waStop() { waPlaying = false; i2s_zero_dma_buffer(I2S_NUM_0); }
 static void waBegin() {
-  if (waReady) return;
+  audioInit(); waReady = audioReady; return;
   i2s_config_t c = {};
   c.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
   c.sample_rate = 22050;
@@ -88,12 +88,12 @@ static void waInit() {
     if (!waReady) { waServer.send(503, "text/plain", "I2S unavailable"); return; }
     String body = waServer.arg("plain");
     size_t samples = body.length() / 2;
-    static int16_t stereo[4096];
-    if (samples > 2048) samples = 2048;
+    static int16_t stereo[8192];
+    if (samples > 4096) samples = 4096;
     const uint8_t* raw = (const uint8_t*)body.c_str();
     for (size_t i=0;i<samples;i++) {
       int16_t s = (int16_t)((uint16_t)raw[i*2] | ((uint16_t)raw[i*2+1] << 8));
-      s = (int16_t)((int32_t)s * waVolume / 100);
+      s = (int16_t)((int32_t)s * waVolume * cfg.volume / 10000);
       stereo[i*2] = s; stereo[i*2+1] = s;
     }
     size_t written=0;
@@ -104,7 +104,7 @@ static void waInit() {
   waServer.begin();
 }
 static void waUpdate() { waServer.handleClient(); }
-static void waShutdown() { waStop(); waServer.stop(); WiFi.softAPdisconnect(true); if(waReady){i2s_driver_uninstall(I2S_NUM_0);waReady=false;} }
+static void waShutdown() { waStop(); waServer.stop(); WiFi.softAPdisconnect(true); }
 static void waGameInit() { toast("JOIN ARCADE-AUDIO"); }
 static void waGameUpdate() { waUpdate(); if(in.bP) gotoMenu=true; }
 static void waGameDraw() {
