@@ -1,0 +1,181 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <LittleFS.h>
+#include <Preferences.h>
+#include <U8g2lib.h>
+#include <Audio.h>
+#include <vector>
+#include <algorithm>
+
+static constexpr int OLED_SDA=8, OLED_SCL=18;
+static constexpr int BTN_UP=15, BTN_DOWN=16, BTN_LEFT=38, BTN_RIGHT=39, BTN_OK=40, BTN_BACK=41;
+static constexpr int I2S_BCLK=4, I2S_LRC=5, I2S_DOUT=6;
+static const char* AP_NAME="ESP32-MUSIC";
+static const char* AP_PASS="music1234";
+
+U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
+Audio audio;
+WebServer server(80);
+Preferences prefs;
+std::vector<String> tracks;
+int trackIndex=-1;
+int volumeLevel=12;
+String currentTitle="Select a song";
+String statusLine="Starting...";
+String lastRadioUrl="";
+bool isRadio=false;
+uint32_t lastButtonPoll=0;
+bool prevUp=false,prevDown=false,prevLeft=false,prevRight=false,prevOk=false,prevBack=false;
+bool dirty=true;
+
+const char PAGE[] PROGMEM=R"HTML(
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32 Music</title><style>
+body{font:16px system-ui;background:#101827;color:#eef;margin:0;padding:18px}
+main{max-width:560px;margin:auto}section{background:#1c293b;border-radius:14px;padding:15px;margin:12px 0}
+h2{margin:4px 0 12px}button,input{font:inherit;border:0;border-radius:9px;padding:11px;margin:4px}
+button{background:#2878d0;color:white}input{max-width:95%;background:#fff;color:#111}
+.track{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #405067;padding:7px}
+small{color:#aabbd0}.wide{width:100%}
+</style></head><body><main><h2>ESP32 Music Player</h2>
+<section><b>Phone → ESP32</b><p><small>Choose an MP3, AAC, FLAC, OPUS or supported audio file and upload it to the player.</small></p>
+<form id="up"><input type="file" name="file" accept="audio/*" required><button>Upload song</button></form><p id="msg"></p></section>
+<section><b>Saved songs</b><div id="list">Loading…</div></section>
+<section><b>Internet radio / stream</b><p><input id="url" class="wide" placeholder="Paste a direct audio stream URL"></p><button onclick="radio()">Play stream</button></section>
+<section><b>Wi-Fi internet connection</b><p><input id="ssid" class="wide" placeholder="Wi-Fi / hotspot name"></p>
+<p><input id="pass" class="wide" type="password" placeholder="Wi-Fi password"></p><button onclick="wifi()">Connect Wi-Fi</button><p id="wifiMsg"><small>ESP32 keeps its own setup hotspot available.</small></p></section>
+<section><button onclick="cmd('/prev')">Previous</button><button onclick="cmd('/pause')">Play / Pause</button><button onclick="cmd('/next')">Next</button><button onclick="cmd('/stop')">Stop</button></section>
+</main><script>
+async function cmd(p){await fetch(p);refresh()}
+async function refresh(){try{let a=await(await fetch('/files')).json();let d=document.getElementById('list');d.innerHTML='';
+if(!a.length)d.textContent='No songs uploaded yet';
+a.forEach(f=>{let row=document.createElement('div');row.className='track';let n=document.createElement('span');n.textContent=f;
+let b=document.createElement('button');b.textContent='Play';b.onclick=()=>cmd('/play?file='+encodeURIComponent(f));row.append(n,b);d.append(row)})}catch(e){}}
+document.getElementById('up').onsubmit=async e=>{e.preventDefault();let m=document.getElementById('msg');m.textContent='Uploading…';
+let r=await fetch('/upload',{method:'POST',body:new FormData(e.target)});m.textContent=await r.text();e.target.reset();refresh()};
+async function radio(){let u=document.getElementById('url').value.trim();if(u)await cmd('/radio?url='+encodeURIComponent(u))}
+async function wifi(){let s=document.getElementById('ssid').value,p=document.getElementById('pass').value;
+document.getElementById('wifiMsg').textContent='Connecting…';let r=await fetch('/wifi?ssid='+encodeURIComponent(s)+'&pass='+encodeURIComponent(p));document.getElementById('wifiMsg').textContent=await r.text()}
+refresh();setInterval(refresh,10000);
+</script></body></html>)HTML";
+
+String cleanName(String s) {
+  s.replace("\\","_"); s.replace("/","_"); s.replace("..","_");
+  s.trim(); if(s.length()>48)s=s.substring(s.length()-48);
+  if(!s.length())s="song.mp3";
+  return "/"+s;
+}
+void refreshTracks() {
+  tracks.clear(); File root=LittleFS.open("/");
+  if(!root)return;
+  File f=root.openNextFile();
+  while(f) {
+    if(!f.isDirectory()) { String n=String(f.name()); if(n.length() && n!="/")tracks.push_back(n); }
+    f=root.openNextFile();
+  }
+  std::sort(tracks.begin(),tracks.end());
+  if(trackIndex >= (int)tracks.size())trackIndex=tracks.empty()?-1:0;
+}
+void playTrack(int index) {
+  refreshTracks(); if(tracks.empty()){statusLine="No songs";dirty=true;return;}
+  trackIndex=(index+(int)tracks.size())%(int)tracks.size();
+  currentTitle=tracks[trackIndex].substring(1); isRadio=false;
+  audio.stopSong(); bool ok=audio.connecttoFS(LittleFS,tracks[trackIndex].c_str());
+  statusLine=ok?"Playing local song":"File open failed"; dirty=true;
+}
+void playRadio(const String& url) {
+  if(!url.startsWith("http://")&&!url.startsWith("https://")){statusLine="Invalid stream URL";dirty=true;return;}
+  audio.stopSong(); isRadio=true; lastRadioUrl=url; currentTitle="Internet stream";
+  bool ok=audio.connecttohost(url.c_str()); statusLine=ok?"Connecting stream":"Stream failed"; dirty=true;
+}
+void sendFiles() {
+  String out="[";
+  for(size_t i=0;i<tracks.size();i++){if(i)out+=",";String n=tracks[i].substring(1);n.replace("\\","\\\\");n.replace("\"","\\\"");out+="\""+n+"\"";}
+  out+="]"; server.send(200,"application/json",out);
+}
+void setupWeb() {
+  server.on("/",HTTP_GET,[]{server.send_P(200,"text/html",PAGE);});
+  server.on("/files",HTTP_GET,[]{refreshTracks();sendFiles();});
+  server.on("/play",HTTP_GET,[]{String n=cleanName(server.arg("file"));int idx=-1;refreshTracks();for(size_t i=0;i<tracks.size();i++)if(tracks[i]==n)idx=i;if(idx>=0)playTrack(idx);server.send(200,"text/plain",statusLine);});
+  server.on("/next",HTTP_GET,[]{playTrack(trackIndex+1);server.send(200,"text/plain",statusLine);});
+  server.on("/prev",HTTP_GET,[]{playTrack(trackIndex-1);server.send(200,"text/plain",statusLine);});
+  server.on("/pause",HTTP_GET,[]{if(audio.isRunning())audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);statusLine="Play / Pause";dirty=true;server.send(200,"text/plain","OK");});
+  server.on("/stop",HTTP_GET,[]{audio.stopSong();statusLine="Stopped";dirty=true;server.send(200,"text/plain","Stopped");});
+  server.on("/radio",HTTP_GET,[]{playRadio(server.arg("url"));server.send(200,"text/plain",statusLine);});
+  server.on("/wifi",HTTP_GET,[]{
+    String ssid=server.arg("ssid"),pass=server.arg("pass");
+    if(ssid.isEmpty()){server.send(400,"text/plain","Enter a Wi-Fi name first");return;}
+    prefs.begin("music",false);prefs.putString("ssid",ssid);prefs.putString("pass",pass);prefs.end();
+    WiFi.begin(ssid.c_str(),pass.c_str());statusLine="Joining Wi-Fi...";dirty=true;
+    server.send(200,"text/plain","Wi-Fi details saved. ESP32 is connecting; keep its hotspot enabled.");
+  });
+  server.on("/upload",HTTP_POST,[]{server.send(200,"text/plain","Upload complete");refreshTracks();dirty=true;},[]{
+    HTTPUpload& u=server.upload();
+    static File uploadFile;
+    if(u.status==UPLOAD_FILE_START){
+      audio.stopSong();String path=cleanName(u.filename);
+      if(LittleFS.exists(path))LittleFS.remove(path);
+      uploadFile=LittleFS.open(path,FILE_WRITE);
+    } else if(u.status==UPLOAD_FILE_WRITE){
+      if(uploadFile)uploadFile.write(u.buf,u.currentSize);
+    } else if(u.status==UPLOAD_FILE_END){
+      if(uploadFile)uploadFile.close();refreshTracks();statusLine="Song uploaded";dirty=true;
+    } else if(u.status==UPLOAD_FILE_ABORTED){if(uploadFile)uploadFile.close();}
+  });
+  server.begin();
+}
+void buttonEdge(int pin,bool &previous,void(*action)()) {
+  bool now=digitalRead(pin)==LOW;
+  if(now&&!previous)action();
+  previous=now;
+}
+void volumeUp(){volumeLevel=min(21,volumeLevel+1);audio.setVolume(volumeLevel);prefs.begin("music",false);prefs.putInt("vol",volumeLevel);prefs.end();statusLine="Volume "+String(volumeLevel*100/21)+"%";dirty=true;}
+void volumeDown(){volumeLevel=max(0,volumeLevel-1);audio.setVolume(volumeLevel);prefs.begin("music",false);prefs.putInt("vol",volumeLevel);prefs.end();statusLine="Volume "+String(volumeLevel*100/21)+"%";dirty=true;}
+void nextSong(){playTrack(trackIndex+1);}
+void prevSong(){playTrack(trackIndex-1);}
+void togglePlay(){if(audio.isRunning())audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);else {statusLine="Select from phone page";}dirty=true;}
+void stopPlay(){audio.stopSong();statusLine="Stopped";dirty=true;}
+void drawScreen() {
+  if(!dirty)return;dirty=false;
+  oled.clearBuffer();oled.setFont(u8g2_font_5x7_tf);
+  oled.drawBox(0,0,128,10);oled.setDrawColor(0);oled.drawStr(3,8,"ESP32 MUSIC");oled.setDrawColor(1);
+  oled.drawFrame(2,14,124,27);
+  String t=currentTitle;if(t.length()>26)t=t.substring(0,25)+"~";
+  oled.drawStr(5,25,t.c_str());
+  oled.drawStr(5,35,isRadio?"INTERNET STREAM":(audio.isRunning()?"PLAYING":"PAUSED / STOPPED"));
+  oled.drawStr(3,51,statusLine.substring(0,21).c_str());
+  char v[20];snprintf(v,sizeof(v),"VOL %d%%",volumeLevel*100/21);oled.drawStr(3,62,v);
+  oled.drawStr(78,62,"192.168.4.1");oled.sendBuffer();
+}
+void setup() {
+  Serial.begin(115200);
+  pinMode(BTN_UP,INPUT_PULLUP);pinMode(BTN_DOWN,INPUT_PULLUP);
+  pinMode(BTN_LEFT,INPUT_PULLUP);pinMode(BTN_RIGHT,INPUT_PULLUP);
+  pinMode(BTN_OK,INPUT_PULLUP);pinMode(BTN_BACK,INPUT_PULLUP);
+  Wire.begin(OLED_SDA,OLED_SCL);oled.begin();oled.setContrast(180);
+  if(!LittleFS.begin(true)){statusLine="LittleFS error";}
+  prefs.begin("music",true);volumeLevel=constrain(prefs.getInt("vol",12),0,21);
+  String ssid=prefs.getString("ssid",""),pass=prefs.getString("pass","");prefs.end();
+  WiFi.mode(WIFI_AP_STA);WiFi.softAP(AP_NAME,AP_PASS);
+  if(ssid.length())WiFi.begin(ssid.c_str(),pass.c_str());
+  audio.setPinout(I2S_BCLK,I2S_LRC,I2S_DOUT);audio.setVolume(volumeLevel);
+  audio.setConnectionTimeout(8000,12000);
+  refreshTracks();setupWeb();statusLine="Connect to ESP32-MUSIC";
+  Serial.println("Music player ready. Connect to Wi-Fi ESP32-MUSIC / music1234 and open http://192.168.4.1");
+  dirty=true;
+}
+void loop() {
+  audio.loop();server.handleClient();
+  if(millis()-lastButtonPoll>=45){
+    lastButtonPoll=millis();
+    buttonEdge(BTN_UP,prevUp,volumeUp);
+    buttonEdge(BTN_DOWN,prevDown,volumeDown);
+    buttonEdge(BTN_LEFT,prevLeft,prevSong);
+    buttonEdge(BTN_RIGHT,prevRight,nextSong);
+    buttonEdge(BTN_OK,prevOk,togglePlay);
+    buttonEdge(BTN_BACK,prevBack,stopPlay);
+  }
+  static uint32_t screenAt=0;if(millis()-screenAt>500){screenAt=millis();dirty=true;}
+  drawScreen();delay(1);
+}
