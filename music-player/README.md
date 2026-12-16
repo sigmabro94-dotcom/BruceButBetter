@@ -33,3 +33,5 @@ The local upload library uses the on-board LittleFS partition. No SD card is req
 
 
 Builds are checked automatically by the ESP32-S3 Music Player GitHub Actions workflow.
+
+Build retry after pinning the audio library release tag.
