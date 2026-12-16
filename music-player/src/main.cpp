@@ -30,6 +30,54 @@ bool hasCurrentSource=false;
 uint32_t lastButtonPoll=0;
 bool prevUp=false,prevDown=false,prevLeft=false,prevRight=false,prevOk=false,prevBack=false;
 bool dirty=true;
+bool displayReady=false;
+
+bool initDisplay() {
+  const int sdaPins[] = {OLED_SDA, 17};
+  const int sclPins[] = {OLED_SCL, 18};
+  uint8_t foundAddress = 0;
+  int selectedSda = OLED_SDA;
+  int selectedScl = OLED_SCL;
+
+  for (int p = 0; p < 2 && !foundAddress; ++p) {
+    Wire.end();
+    delay(20);
+    Wire.begin(sdaPins[p], sclPins[p]);
+    Wire.setClock(100000);
+    const uint8_t addresses[] = {0x3C, 0x3D};
+    for (uint8_t address : addresses) {
+      Wire.beginTransmission(address);
+      if (Wire.endTransmission() == 0) {
+        foundAddress = address;
+        selectedSda = sdaPins[p];
+        selectedScl = sclPins[p];
+        break;
+      }
+    }
+  }
+
+  if (!foundAddress) {
+    Serial.println("OLED not detected at 0x3C/0x3D on SDA 8 or 17, SCL 18");
+    return false;
+  }
+
+  Serial.printf("OLED found at 0x%02X, SDA=%d SCL=%d\\n", foundAddress, selectedSda, selectedScl);
+  oled.setI2CAddress(foundAddress << 1);
+  oled.begin();
+  oled.setBusClock(100000);
+  oled.setContrast(220);
+  oled.clearBuffer();
+  oled.setFont(u8g2_font_6x10_tf);
+  oled.drawFrame(0, 0, 128, 64);
+  oled.setFont(u8g2_font_7x14B_tf);
+  oled.drawStr(17, 23, "ESP32 MUSIC");
+  oled.setFont(u8g2_font_5x7_tf);
+  oled.drawStr(25, 39, "Starting player...");
+  oled.drawStr(19, 53, "OLED detected OK");
+  oled.sendBuffer();
+  delay(900);
+  return true;
+}
 
 struct RadioStation { const char* name; const char* category; const char* url; };
 static const RadioStation radioStations[] = {
@@ -205,6 +253,7 @@ void togglePlay(){if(hasCurrentSource)audio.pauseResume();else if(isRadio&&!last
 void stopPlay(){audio.stopSong();statusLine="Stopped";dirty=true;}
 void drawScreen() {
   if(!dirty)return;dirty=false;
+  if(!displayReady)return;
   oled.clearBuffer();oled.setFont(u8g2_font_5x7_tf);
   oled.drawBox(0,0,128,10);oled.setDrawColor(0);oled.drawStr(3,8,"ESP32 MUSIC");oled.setDrawColor(1);
   oled.drawFrame(2,14,124,27);
@@ -220,7 +269,8 @@ void setup() {
   pinMode(BTN_UP,INPUT_PULLUP);pinMode(BTN_DOWN,INPUT_PULLUP);
   pinMode(BTN_LEFT,INPUT_PULLUP);pinMode(BTN_RIGHT,INPUT_PULLUP);
   pinMode(BTN_OK,INPUT_PULLUP);pinMode(BTN_BACK,INPUT_PULLUP);
-  Wire.begin(OLED_SDA,OLED_SCL);oled.begin();oled.setContrast(180);
+  displayReady = initDisplay();
+  if (!displayReady) Serial.println("Display init failed; continuing headless.");
   if(!LittleFS.begin(true)){statusLine="LittleFS error";}
   prefs.begin("music",true);volumeLevel=constrain(prefs.getInt("vol",12),0,21);
   String ssid=prefs.getString("ssid",""),pass=prefs.getString("pass","");prefs.end();
