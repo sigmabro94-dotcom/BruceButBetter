@@ -1,0 +1,41 @@
+name: ESP32-S3 Music Player Build
+on:
+  push:
+    branches: [wifi-music-player-s3]
+    paths:
+      - "music-player/**"
+      - ".github/workflows/music-player-build.yml"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO and esptool
+        run: pip install platformio esptool==5.1.0
+      - name: Build firmware
+        working-directory: music-player
+        run: pio run -e esp32-s3-devkitc-1
+      - name: Create full flash image
+        working-directory: music-player
+        run: |
+          BUILD_DIR=".pio/build/esp32-s3-devkitc-1"
+          test -s "$BUILD_DIR/bootloader.bin"
+          test -s "$BUILD_DIR/partitions.bin"
+          test -s "$BUILD_DIR/firmware.bin"
+          python -m esptool --chip esp32s3 merge-bin \
+            --flash-mode dio --flash-freq 80m --flash-size 16MB \
+            -o "$BUILD_DIR/full-flash.bin" \
+            0x0 "$BUILD_DIR/bootloader.bin" \
+            0x8000 "$BUILD_DIR/partitions.bin" \
+            0x10000 "$BUILD_DIR/firmware.bin"
+      - name: Upload firmware files
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32-s3-music-player
+          path: |
+            music-player/.pio/build/esp32-s3-devkitc-1/firmware.bin
+            music-player/.pio/build/esp32-s3-devkitc-1/full-flash.bin
