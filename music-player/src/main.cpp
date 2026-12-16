@@ -96,6 +96,13 @@ void sendFiles() {
   for(size_t i=0;i<tracks.size();i++){if(i)out+=",";String n=tracks[i].substring(1);n.replace("\\","\\\\");n.replace("\"","\\\"");out+="\""+n+"\"";}
   out+="]"; server.send(200,"application/json",out);
 }
+static File uploadFile;
+static String uploadPath="";
+static String uploadError="";
+static size_t uploadBytes=0;
+static bool uploadOk=false;
+static bool uploadActive=false;
+
 void setupWeb() {
   server.on("/",HTTP_GET,[]{server.send_P(200,"text/html",PAGE);});
   server.on("/files",HTTP_GET,[]{refreshTracks();sendFiles();});
@@ -112,18 +119,54 @@ void setupWeb() {
     WiFi.begin(ssid.c_str(),pass.c_str());statusLine="Joining Wi-Fi...";dirty=true;
     server.send(200,"text/plain","Wi-Fi details saved. ESP32 is connecting; keep its hotspot enabled.");
   });
-  server.on("/upload",HTTP_POST,[]{server.send(200,"text/plain","Upload complete");refreshTracks();dirty=true;},[]{
+  server.on("/upload",HTTP_POST,[]{
+    if(uploadOk){
+      refreshTracks();
+      statusLine="Song saved";
+      server.send(200,"text/plain","Saved successfully: "+uploadPath.substring(1)+" ("+String(uploadBytes)+" bytes)");
+    } else {
+      statusLine="Upload failed";
+      String msg=uploadError.length()?uploadError:"File was not saved";
+      server.send(500,"text/plain","UPLOAD FAILED: "+msg);
+    }
+    dirty=true;
+    uploadActive=false;
+  },[]{
     HTTPUpload& u=server.upload();
-    static File uploadFile;
     if(u.status==UPLOAD_FILE_START){
-      audio.stopSong();String path=cleanName(u.filename);
-      if(LittleFS.exists(path))LittleFS.remove(path);
-      uploadFile=LittleFS.open(path,FILE_WRITE);
+      if(uploadFile) uploadFile.close();
+      uploadOk=false; uploadActive=true; uploadBytes=0; uploadError="";
+      uploadPath=cleanName(u.filename);
+      if(u.filename.length()==0) uploadError="No filename received";
+      else if(LittleFS.totalBytes()==0) uploadError="LittleFS is not mounted";
+      else {
+        if(LittleFS.exists(uploadPath)) LittleFS.remove(uploadPath);
+        uploadFile=LittleFS.open(uploadPath,FILE_WRITE);
+        if(!uploadFile) uploadError="Could not create file in LittleFS";
+        else audio.stopSong();
+      }
     } else if(u.status==UPLOAD_FILE_WRITE){
-      if(uploadFile)uploadFile.write(u.buf,u.currentSize);
+      if(uploadActive && uploadError.isEmpty() && uploadFile){
+        size_t written=uploadFile.write(u.buf,u.currentSize);
+        uploadBytes+=written;
+        if(written!=u.currentSize) uploadError="Flash write incomplete (storage full or filesystem error)";
+      }
     } else if(u.status==UPLOAD_FILE_END){
-      if(uploadFile)uploadFile.close();refreshTracks();statusLine="Song uploaded";dirty=true;
-    } else if(u.status==UPLOAD_FILE_ABORTED){if(uploadFile)uploadFile.close();}
+      if(uploadFile) uploadFile.close();
+      if(uploadError.isEmpty() && uploadBytes>0){
+        File check=LittleFS.open(uploadPath,FILE_READ);
+        if(!check) uploadError="File cannot be reopened after upload";
+        else if(check.size()!=uploadBytes) uploadError="Saved file size does not match uploaded size";
+        else uploadOk=true;
+        if(check) check.close();
+      } else if(uploadError.isEmpty()) uploadError="Empty file received";
+      if(uploadOk){refreshTracks();statusLine="Song saved";} else statusLine="Upload failed";
+      dirty=true;
+    } else if(u.status==UPLOAD_FILE_ABORTED){
+      if(uploadFile) uploadFile.close();
+      uploadOk=false; uploadActive=false;
+      if(uploadError.isEmpty()) uploadError="Browser cancelled the upload";
+    }
   });
   server.begin();
 }
