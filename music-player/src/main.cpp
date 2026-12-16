@@ -25,6 +25,7 @@ String currentTitle="Select a song";
 String statusLine="Starting...";
 String lastRadioUrl="";
 bool isRadio=false;
+bool hasCurrentSource=false;
 uint32_t lastButtonPoll=0;
 bool prevUp=false,prevDown=false,prevLeft=false,prevRight=false,prevOk=false,prevBack=false;
 bool dirty=true;
@@ -82,12 +83,12 @@ void playTrack(int index) {
   trackIndex=(index+(int)tracks.size())%(int)tracks.size();
   currentTitle=tracks[trackIndex].substring(1); isRadio=false;
   audio.stopSong(); bool ok=audio.connecttoFS(LittleFS,tracks[trackIndex].c_str());
-  statusLine=ok?"Playing local song":"File open failed"; dirty=true;
+  hasCurrentSource=ok; statusLine=ok?"Playing local song":"File open failed"; dirty=true;
 }
 void playRadio(const String& url) {
   if(!url.startsWith("http://")&&!url.startsWith("https://")){statusLine="Invalid stream URL";dirty=true;return;}
   audio.stopSong(); isRadio=true; lastRadioUrl=url; currentTitle="Internet stream";
-  bool ok=audio.connecttohost(url.c_str()); statusLine=ok?"Connecting stream":"Stream failed"; dirty=true;
+  bool ok=audio.connecttohost(url.c_str()); hasCurrentSource=ok; statusLine=ok?"Connecting stream":"Stream failed"; dirty=true;
 }
 void sendFiles() {
   String out="[";
@@ -100,8 +101,8 @@ void setupWeb() {
   server.on("/play",HTTP_GET,[]{String n=cleanName(server.arg("file"));int idx=-1;refreshTracks();for(size_t i=0;i<tracks.size();i++)if(tracks[i]==n)idx=i;if(idx>=0)playTrack(idx);server.send(200,"text/plain",statusLine);});
   server.on("/next",HTTP_GET,[]{playTrack(trackIndex+1);server.send(200,"text/plain",statusLine);});
   server.on("/prev",HTTP_GET,[]{playTrack(trackIndex-1);server.send(200,"text/plain",statusLine);});
-  server.on("/pause",HTTP_GET,[]{if(audio.isRunning())audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);statusLine="Play / Pause";dirty=true;server.send(200,"text/plain","OK");});
-  server.on("/stop",HTTP_GET,[]{audio.stopSong();statusLine="Stopped";dirty=true;server.send(200,"text/plain","Stopped");});
+  server.on("/pause",HTTP_GET,[]{if(hasCurrentSource)audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);statusLine="Play / Pause";dirty=true;server.send(200,"text/plain","OK");});
+  server.on("/stop",HTTP_GET,[]{audio.stopSong();hasCurrentSource=false;statusLine="Stopped";dirty=true;server.send(200,"text/plain","Stopped");});
   server.on("/radio",HTTP_GET,[]{playRadio(server.arg("url"));server.send(200,"text/plain",statusLine);});
   server.on("/wifi",HTTP_GET,[]{
     String ssid=server.arg("ssid"),pass=server.arg("pass");
@@ -134,7 +135,7 @@ void volumeUp(){volumeLevel=min(21,volumeLevel+1);audio.setVolume(volumeLevel);p
 void volumeDown(){volumeLevel=max(0,volumeLevel-1);audio.setVolume(volumeLevel);prefs.begin("music",false);prefs.putInt("vol",volumeLevel);prefs.end();statusLine="Volume "+String(volumeLevel*100/21)+"%";dirty=true;}
 void nextSong(){playTrack(trackIndex+1);}
 void prevSong(){playTrack(trackIndex-1);}
-void togglePlay(){if(audio.isRunning())audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);else {statusLine="Select from phone page";}dirty=true;}
+void togglePlay(){if(hasCurrentSource)audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);else {statusLine="Select from phone page";}dirty=true;}
 void stopPlay(){audio.stopSong();statusLine="Stopped";dirty=true;}
 void drawScreen() {
   if(!dirty)return;dirty=false;
@@ -143,7 +144,7 @@ void drawScreen() {
   oled.drawFrame(2,14,124,27);
   String t=currentTitle;if(t.length()>26)t=t.substring(0,25)+"~";
   oled.drawStr(5,25,t.c_str());
-  oled.drawStr(5,35,isRadio?"INTERNET STREAM":(audio.isRunning()?"PLAYING":"PAUSED / STOPPED"));
+  oled.drawStr(5,35,isRadio?"INTERNET STREAM":(hasCurrentSource?(audio.isRunning()?"PLAYING":"PAUSED"):"STOPPED"));
   oled.drawStr(3,51,statusLine.substring(0,21).c_str());
   char v[20];snprintf(v,sizeof(v),"VOL %d%%",volumeLevel*100/21);oled.drawStr(3,62,v);
   oled.drawStr(78,62,"192.168.4.1");oled.sendBuffer();
