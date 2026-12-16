@@ -30,3 +30,6 @@ The local upload library uses the on-board LittleFS partition. No SD card is req
 - Internet radio requires the ESP32 to also join a Wi-Fi network with internet access. A direct stream URL is required; ordinary webpage URLs are not audio streams.
 - This is a separate firmware branch and does not overwrite the arcade branch.
 - The MAX98357A is a mono amplifier. Use a suitable speaker and stable supply.
+
+
+Builds are checked automatically by the ESP32-S3 Music Player GitHub Actions workflow.
