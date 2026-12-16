@@ -127,7 +127,7 @@ void setupWeb() {
   server.on("/stop",HTTP_GET,[]{audio.stopSong();hasCurrentSource=false;statusLine="Stopped";dirty=true;server.send(200,"text/plain","Stopped");});
   server.on("/stations",HTTP_GET,[]{
     String out="[";
-    for(int i=0;i<RADIO_COUNT;i++){if(i)out+=",";out+="{\\"name\\":\\""+String(radioStations[i].name)+"\\",\\"category\\":\\""+String(radioStations[i].category)+"\\"}";}
+    for(int i=0;i<RADIO_COUNT;i++){if(i)out+=",";out+="{\"name\":\""+String(radioStations[i].name)+"\",\"category\":\""+String(radioStations[i].category)+"\"}";}
     out+="]";server.send(200,"application/json",out);
   });
   server.on("/preset",HTTP_GET,[]{int i=server.arg("index").toInt();if(i>=0&&i<RADIO_COUNT){radioIndex=i;playRadio(radioStations[i].url);currentTitle=radioStations[i].name;statusLine="Radio: "+currentTitle;dirty=true;}else statusLine="Invalid station";server.send(200,"text/plain",statusLine);});
