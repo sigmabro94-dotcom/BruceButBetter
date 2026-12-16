@@ -31,6 +31,19 @@ uint32_t lastButtonPoll=0;
 bool prevUp=false,prevDown=false,prevLeft=false,prevRight=false,prevOk=false,prevBack=false;
 bool dirty=true;
 
+struct RadioStation { const char* name; const char* category; const char* url; };
+static const RadioStation radioStations[] = {
+  {"Vividh Bharati", "Hindi", "https://radio.wavespb.com/live/146ed6ec6dea5a24/146ed6ec6dea5a24.m3u8"},
+  {"FM Gold Delhi", "Hindi", "https://d3r9rhourdc02u.cloudfront.net/assets/radio/airdelhi03/air003_Auto.m3u8"},
+  {"Akashvani Chandigarh", "Punjabi", "https://radio.wavespb.com/live/db4a912ff7882d9d/db4a912ff7882d9d.m3u8"},
+  {"BBC World Service", "English / News", "https://stream.live.vc.bbcmedia.co.uk/bbc_world_service"},
+  {"AIR Live News 24x7", "News", "https://d3r9rhourdc02u.cloudfront.net/assets/radio/airdelhi01/air001_Auto.m3u8"},
+  {"Retro-Ko Radio", "Japanese", "https://radio.retroko.com/listen/retroko/radio.mp3"}
+};
+static constexpr int RADIO_COUNT = sizeof(radioStations)/sizeof(radioStations[0]);
+int radioIndex=-1;
+uint32_t lastWifiRetry=0;
+
 const char PAGE[] PROGMEM=R"HTML(
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ESP32 Music</title><style>
@@ -44,7 +57,7 @@ small{color:#aabbd0}.wide{width:100%}
 <section><b>Phone → ESP32</b><p><small>Choose an MP3, AAC, FLAC, OPUS or supported audio file and upload it to the player.</small></p>
 <form id="up"><input type="file" name="file" accept="audio/*" required><button>Upload song</button></form><p id="msg"></p></section>
 <section><b>Saved songs</b><div id="list">Loading…</div></section>
-<section><b>Internet radio / stream</b><p><input id="url" class="wide" placeholder="Paste a direct audio stream URL"></p><button onclick="radio()">Play stream</button></section>
+<section><b>Preset Internet Radio</b><p><select id="station" class="wide"></select></p><button onclick="playPreset()">Play station</button><button onclick="cmd('/radio-prev')">Previous</button><button onclick="cmd('/radio-next')">Next</button><p><small>Hindi · Punjabi · English · News · Japanese</small></p></section>
 <section><b>Wi-Fi internet connection</b><p><input id="ssid" class="wide" placeholder="Wi-Fi / hotspot name"></p>
 <p><input id="pass" class="wide" type="password" placeholder="Wi-Fi password"></p><button onclick="wifi()">Connect Wi-Fi</button><p id="wifiMsg"><small>ESP32 keeps its own setup hotspot available.</small></p></section>
 <section><button onclick="cmd('/prev')">Previous</button><button onclick="cmd('/pause')">Play / Pause</button><button onclick="cmd('/next')">Next</button><button onclick="cmd('/stop')">Stop</button></section>
@@ -56,10 +69,11 @@ a.forEach(f=>{let row=document.createElement('div');row.className='track';let n=
 let b=document.createElement('button');b.textContent='Play';b.onclick=()=>cmd('/play?file='+encodeURIComponent(f));row.append(n,b);d.append(row)})}catch(e){}}
 document.getElementById('up').onsubmit=async e=>{e.preventDefault();let m=document.getElementById('msg');m.textContent='Uploading…';
 let r=await fetch('/upload',{method:'POST',body:new FormData(e.target)});m.textContent=await r.text();e.target.reset();refresh()};
-async function radio(){let u=document.getElementById('url').value.trim();if(u)await cmd('/radio?url='+encodeURIComponent(u))}
+async function loadStations(){try{let a=await(await fetch('/stations')).json();let s=document.getElementById('station');s.innerHTML='';a.forEach((x,i)=>{let o=document.createElement('option');o.value=i;o.textContent=x.category+' — '+x.name;s.append(o)})}catch(e){}}
+async function playPreset(){let i=document.getElementById('station').value;if(i!=='')await cmd('/preset?index='+i)}
 async function wifi(){let s=document.getElementById('ssid').value,p=document.getElementById('pass').value;
 document.getElementById('wifiMsg').textContent='Connecting…';let r=await fetch('/wifi?ssid='+encodeURIComponent(s)+'&pass='+encodeURIComponent(p));document.getElementById('wifiMsg').textContent=await r.text()}
-refresh();setInterval(refresh,10000);
+loadStations();refresh();setInterval(refresh,10000);
 </script></body></html>)HTML";
 
 String cleanName(String s) {
@@ -111,7 +125,15 @@ void setupWeb() {
   server.on("/prev",HTTP_GET,[]{playTrack(trackIndex-1);server.send(200,"text/plain",statusLine);});
   server.on("/pause",HTTP_GET,[]{if(hasCurrentSource)audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);statusLine="Play / Pause";dirty=true;server.send(200,"text/plain","OK");});
   server.on("/stop",HTTP_GET,[]{audio.stopSong();hasCurrentSource=false;statusLine="Stopped";dirty=true;server.send(200,"text/plain","Stopped");});
-  server.on("/radio",HTTP_GET,[]{playRadio(server.arg("url"));server.send(200,"text/plain",statusLine);});
+  server.on("/stations",HTTP_GET,[]{
+    String out="[";
+    for(int i=0;i<RADIO_COUNT;i++){if(i)out+=",";out+="{\\"name\\":\\""+String(radioStations[i].name)+"\\",\\"category\\":\\""+String(radioStations[i].category)+"\\"}";}
+    out+="]";server.send(200,"application/json",out);
+  });
+  server.on("/preset",HTTP_GET,[]{int i=server.arg("index").toInt();if(i>=0&&i<RADIO_COUNT){radioIndex=i;playRadio(radioStations[i].url);currentTitle=radioStations[i].name;statusLine="Radio: "+currentTitle;dirty=true;}else statusLine="Invalid station";server.send(200,"text/plain",statusLine);});
+  server.on("/radio-next",HTTP_GET,[]{radioIndex=(radioIndex+1+RADIO_COUNT)%RADIO_COUNT;playRadio(radioStations[radioIndex].url);currentTitle=radioStations[radioIndex].name;statusLine="Radio: "+currentTitle;dirty=true;server.send(200,"text/plain",statusLine);});
+  server.on("/radio-prev",HTTP_GET,[]{radioIndex=(radioIndex-1+RADIO_COUNT)%RADIO_COUNT;playRadio(radioStations[radioIndex].url);currentTitle=radioStations[radioIndex].name;statusLine="Radio: "+currentTitle;dirty=true;server.send(200,"text/plain",statusLine);});
+  server.on("/radio",HTTP_GET,[]{playRadio(server.arg("url"));radioIndex=-1;server.send(200,"text/plain",statusLine);});
   server.on("/wifi",HTTP_GET,[]{
     String ssid=server.arg("ssid"),pass=server.arg("pass");
     if(ssid.isEmpty()){server.send(400,"text/plain","Enter a Wi-Fi name first");return;}
@@ -177,8 +199,8 @@ void buttonEdge(int pin,bool &previous,void(*action)()) {
 }
 void volumeUp(){volumeLevel=min(21,volumeLevel+1);audio.setVolume(volumeLevel);prefs.begin("music",false);prefs.putInt("vol",volumeLevel);prefs.end();statusLine="Volume "+String(volumeLevel*100/21)+"%";dirty=true;}
 void volumeDown(){volumeLevel=max(0,volumeLevel-1);audio.setVolume(volumeLevel);prefs.begin("music",false);prefs.putInt("vol",volumeLevel);prefs.end();statusLine="Volume "+String(volumeLevel*100/21)+"%";dirty=true;}
-void nextSong(){playTrack(trackIndex+1);}
-void prevSong(){playTrack(trackIndex-1);}
+void nextSong(){if(isRadio){radioIndex=(radioIndex+1+RADIO_COUNT)%RADIO_COUNT;playRadio(radioStations[radioIndex].url);currentTitle=radioStations[radioIndex].name;statusLine="Radio: "+currentTitle;dirty=true;}else playTrack(trackIndex+1);}
+void prevSong(){if(isRadio){radioIndex=(radioIndex-1+RADIO_COUNT)%RADIO_COUNT;playRadio(radioStations[radioIndex].url);currentTitle=radioStations[radioIndex].name;statusLine="Radio: "+currentTitle;dirty=true;}else playTrack(trackIndex-1);}
 void togglePlay(){if(hasCurrentSource)audio.pauseResume();else if(isRadio&&!lastRadioUrl.isEmpty())playRadio(lastRadioUrl);else if(trackIndex>=0)playTrack(trackIndex);else {statusLine="Select from phone page";}dirty=true;}
 void stopPlay(){audio.stopSong();statusLine="Stopped";dirty=true;}
 void drawScreen() {
@@ -212,6 +234,11 @@ void setup() {
 }
 void loop() {
   audio.loop();server.handleClient();
+  if(WiFi.status()!=WL_CONNECTED && millis()-lastWifiRetry>15000){
+    lastWifiRetry=millis();
+    prefs.begin("music",true);String savedSsid=prefs.getString("ssid","");String savedPass=prefs.getString("pass","");prefs.end();
+    if(savedSsid.length()){WiFi.begin(savedSsid.c_str(),savedPass.c_str());statusLine="Reconnecting Wi-Fi";dirty=true;}
+  }
   if(millis()-lastButtonPoll>=45){
     lastButtonPoll=millis();
     buttonEdge(BTN_UP,prevUp,volumeUp);
